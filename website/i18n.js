@@ -38,6 +38,7 @@
     'hero.lede': 'TermFlow Lite; PowerShell, Git Bash, WSL ve Claude&nbsp;Code, Codex gibi kodlama ajanlarını sekmelerde ve bölmelerde çalıştırır. Her komut bir işaret alır: geçti, kaldı ya da hâlâ çalışıyor.',
     'hero.dlWin': 'Windows için indir',
     'hero.linux': 'Linux sürümleri',
+    'hero.github': "GitHub'da incele",
     free: 'Kullanımı ücretsiz.',
 
     'demo.label': 'TermFlow Lite önizlemesi: npm test çalışıyor, git push başarısız oluyor ve satır içi bir öneri beliriyor',
@@ -170,6 +171,7 @@
     coffee: 'Bana bir kahve ısmarla',
 
     owner: 'Ürün sahibi: Umut Çelik',
+    'foot.source': 'Kaynak kodu',
     'foot.releases': 'Tüm sürümler',
     'foot.ideReleases': 'Agent IDE sürümleri',
     'ide.kicker': 'Yeni: ayrı bir uygulama',
