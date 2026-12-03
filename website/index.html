@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="meta.title">TermFlow Lite: a terminal that shows how every command went</title>
+  <meta name="description" data-i18n-attr="content:meta.desc" content="TermFlow Lite is a fast, free terminal for Windows and Linux. Tabs, splits, PowerShell, Git Bash, WSL and coding agents like Claude Code and Codex, with every command marked passed, failed or running." />
+  <meta property="og:title" content="TermFlow Lite" />
+  <meta property="og:description" content="A fast, free terminal for shells and coding agents. Every command shows how it went." />
+  <meta property="og:image" content="/assets/blocks.webp" />
+  <meta name="theme-color" content="#E9ECF0" />
+  <link rel="icon" type="image/png" href="/assets/favicon.png" />
+  <link rel="alternate" hreflang="en" href="https://www.termflowlite.lol/" />
+  <link rel="alternate" hreflang="tr" href="https://www.termflowlite.lol/?lang=tr" />
+  <link rel="alternate" hreflang="x-default" href="https://www.termflowlite.lol/" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Unbounded:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+
+  <header class="nav">
+    <a class="brand" href="/" aria-label="TermFlow Lite home" data-i18n-attr="aria-label:nav.home">
+      <img src="/assets/icon-256.png" alt="" width="32" height="32" />
+      <span>TermFlow Lite</span>
+    </a>
+    <nav aria-label="Main" data-i18n-attr="aria-label:nav.main">
+      <a href="#features" data-i18n="nav.features">Features</a>
+      <a href="#agent-ide" data-i18n="nav.ide">Agent IDE</a>
+      <a href="#download" data-i18n="nav.download">Download</a>
+      <a class="nav-coffee" href="https://buymeacoffee.com/palamut62" target="_blank" rel="noopener noreferrer" aria-label="Buy me a coffee" data-i18n-attr="aria-label:coffee">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 8h13v5a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V8Z" fill="currentColor" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+        <span data-i18n="coffee">Buy me a coffee</span>
+      </a>
+      <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:nav.lang">
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-set-lang="tr" lang="tr" aria-pressed="false">TR</button>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="hero-text">
+        <h1 data-i18n="hero.title">A terminal that shows how every command went.</h1>
+        <div class="hero-side">
+          <p class="lede" data-i18n="hero.lede">TermFlow Lite runs PowerShell, Git Bash, WSL and coding agents like Claude&nbsp;Code and Codex in tabs and splits. Every command gets a mark: passed, failed or still running.</p>
+          <div class="hero-cta">
+            <div class="cta-row">
+              <a class="btn btn-primary" data-dl="exe" data-i18n="hero.dlWin" href="https://github.com/umutc6230/termflow-lite/releases/download/v1.32.0/TermFlow-Lite-1.32.0-x64.exe">Download for Windows</a>
+              <a class="btn btn-quiet" href="#download" data-i18n="hero.linux">Linux builds</a>
+            </div>
+            <p class="meta"><span data-version>Version 1.32.0</span>. <span data-i18n="free">Free to use.</span></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="mascot" aria-hidden="true">
+          <svg viewBox="0 0 120 92" width="120" height="92">
+            <path class="mascot-body" d="M8 92 V52 C8 23 31 4 60 4 C89 4 112 23 112 52 V92 Z" />
+            <g class="mascot-eyes">
+              <rect x="38" y="38" width="12" height="24" rx="6" />
+              <rect x="70" y="38" width="12" height="24" rx="6" />
+            </g>
+          </svg>
+        </div>
+
+        <div class="app" id="demo" role="img" data-i18n-attr="aria-label:demo.label" aria-label="Animated preview of TermFlow Lite running npm test, a failing git push and an inline suggestion" data-theme="dark">
+          <div class="app-tabs">
+            <button class="app-tab is-active" data-tab="pwsh" type="button"><i class="tab-ico ico-ps"></i>PowerShell<span class="tab-dot" data-dot="pwsh"></span><span class="tab-flash" data-flash></span></button>
+            <button class="app-tab" data-tab="claude" type="button"><i class="tab-ico ico-ai"></i>Claude Code<span class="tab-dot dot-wait"></span></button>
+            <button class="app-tab" data-tab="bash" type="button"><i class="tab-ico ico-git"></i>Git Bash<span class="tab-dot dot-done"></span></button>
+            <span class="app-tabs-fill"></span>
+            <span class="win-btns"><i></i><i></i><i></i></span>
+          </div>
+          <div class="app-body">
+            <div class="term" data-pane="pwsh" aria-hidden="true"><div class="term-lines" data-lines></div><canvas class="term-fx" data-fx></canvas></div>
+            <div class="term" data-pane="claude" hidden aria-hidden="true">
+              <div class="term-lines">
+                <div class="ln"><span class="c-mag">✻</span> Welcome to <b>Claude Code</b></div>
+                <div class="ln dim">  cwd: C:\dev\acme-api</div>
+                <div class="ln"> </div>
+                <div class="ln"><span class="c-dim">&gt;</span> <span data-i18n="demo.prompt">add a discount rule to src/price.js and cover it with a test</span></div>
+                <div class="ln"> </div>
+                <div class="ln"><span class="c-grn">●</span> Update(src/price.js)</div>
+                <div class="ln dim">  ⎿  Updated src/price.js with 6 additions</div>
+                <div class="ln"><span class="c-grn">●</span> Write(test/discount.test.js)</div>
+                <div class="ln"> </div>
+                <div class="ln"><span class="c-yel">?</span> Run <b>npm test</b>?  <span class="c-dim">1. Yes  2. No</span></div>
+              </div>
+            </div>
+            <div class="term" data-pane="bash" hidden aria-hidden="true">
+              <div class="term-lines">
+                <div class="ln"><span class="c-grn">dev@box</span> <span class="c-mag">MINGW64</span> <span class="c-yel">/c/dev/acme-api</span> <span class="c-cyan">(main)</span></div>
+                <div class="ln gut gut-pass">$ git log --oneline -3</div>
+                <div class="ln gut gut-pass"><span class="c-yel">9f2c1ab</span> Add discount rule</div>
+                <div class="ln gut gut-pass"><span class="c-yel">f651c5d</span> Initial commit</div>
+                <div class="ln"> </div>
+                <div class="ln"><span class="c-grn">dev@box</span> <span class="c-mag">MINGW64</span> <span class="c-yel">/c/dev/acme-api</span> <span class="c-cyan">(main)</span></div>
+                <div class="ln">$ <span class="cursor"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="app-status">
+            <span>History</span><span>Saved</span><span>Sessions</span><span>Agents</span><span>Wrapped</span>
+            <span class="st-fill"></span>
+            <span class="st-proj">Node.js, Git</span>
+            <span class="st-branch">main (1)</span>
+            <svg class="st-pulse" viewBox="0 0 46 12" width="46" height="12" aria-hidden="true"><polyline data-pulse points="" /></svg>
+            <span class="st-mode">Workspace</span>
+          </div>
+        </div>
+
+        <div class="stage-controls" aria-label="Preview controls" data-i18n-attr="aria-label:demo.controls">
+          <div class="seg" role="group" aria-label="Theme" data-i18n-attr="aria-label:demo.theme">
+            <span class="seg-label" data-i18n="demo.theme">Theme</span>
+            <button type="button" data-set-theme="dark" aria-pressed="true" data-i18n="demo.dark">Dark</button>
+            <button type="button" data-set-theme="light" aria-pressed="false" data-i18n="demo.light">Light</button>
+            <button type="button" data-set-theme="matrix" aria-pressed="false">Matrix CRT</button>
+            <button type="button" data-set-theme="amber" aria-pressed="false">Amber CRT</button>
+          </div>
+          <div class="seg" role="group" aria-label="Cursor effect" data-i18n-attr="aria-label:demo.cursor">
+            <span class="seg-label" data-i18n="demo.cursor">Cursor</span>
+            <button type="button" data-set-cursor="none" aria-pressed="false" data-i18n="demo.plain">Plain</button>
+            <button type="button" data-set-cursor="trail" aria-pressed="false" data-i18n="demo.trail">Trail</button>
+            <button type="button" data-set-cursor="blaze" aria-pressed="true" data-i18n="demo.blaze">Blaze</button>
+          </div>
+          <button class="replay" type="button" data-replay data-i18n="demo.replay">Replay</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="proof" aria-label="Project facts" data-i18n-attr="aria-label:proof.label">
+      <div><strong data-stars-big>Free</strong><span data-i18n="proof.license">no fee, no ads, no sign-up</span></div>
+      <div><strong data-version-short>1.32.0</strong><span data-release-date>latest release</span></div>
+      <div><strong data-i18n="proof.themes">15 themes</strong><span data-i18n="proof.palette">plus your own palette</span></div>
+      <div><strong data-i18n="proof.accounts">0 accounts</strong><span data-i18n="proof.local">no sign-in, settings stay local</span></div>
+    </section>
+
+    <section class="features" id="features">
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f1.title">Read a long session at a glance</h2>
+          <p data-i18n="f1.text">Shell integration marks every command in PowerShell, Git Bash, bash and zsh. A green line means it passed, red means it failed, and slow commands show how long they took.</p>
+          <ul>
+            <li data-i18n="f1.li1"><kbd>Ctrl</kbd> <kbd>↑</kbd> and <kbd>Ctrl</kbd> <kbd>↓</kbd> jump between commands in a long scrollback</li>
+            <li data-i18n="f1.li2">Right-click a command to copy its output, rerun it or copy it ready for an AI agent</li>
+            <li data-i18n="f1.li3">A command that runs for more than 10 seconds in a background tab sends a notification when it ends</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/blocks.webp" data-i18n-attr="alt:f1.alt" alt="TermFlow Lite showing npm test marked passed in 4.1 seconds and git push marked failed with exit code 128" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f2.title">Run agents and shells side by side</h2>
+          <p data-i18n="f2.text">Split the window, drag panes to re-tile them and keep Claude Code, Codex or OpenCode next to the shell that runs your tests.</p>
+          <ul>
+            <li data-i18n="f2.li1">Give each agent its own git worktree so parallel sessions never overwrite each other</li>
+            <li data-i18n="f2.li2">Hand work from one agent or provider to another without losing the context</li>
+            <li data-i18n="f2.li3">Tabs show live state: running, waiting for input, new output, done or failed</li>
+            <li data-i18n="f2.li4">Agent Memory keeps a short memory of each project from your last 30 days of sessions, so the next agent continues where the last one stopped</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/split.webp" data-i18n-attr="alt:f2.alt" alt="Two panes side by side: PowerShell running npm test and Git Bash showing git diff and git log" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature" id="remote">
+        <div class="feature-copy">
+          <h2 data-i18n="f8.title">Take your terminal to your phone</h2>
+          <p data-i18n="f8.text">Turn on Remote Access, scan a QR code once and your phone controls TermFlow Lite on your computer over Tailscale. Step away while an agent works and keep an eye on it from anywhere.</p>
+          <ul>
+            <li data-i18n="f8.li1">Every tab streams live, line by line, and tapping it opens the keyboard. The phone mirrors the desktop terminal without squeezing it; tap Fit to size a tab to the phone</li>
+            <li data-i18n="f8.li2">Open and close tabs, start any shell, agent, provider or SSH connection, resume agent sessions and run saved commands</li>
+            <li data-i18n="f8.li3">Change settings, profiles, providers and SSH connections from the phone; the computer picks them up at once</li>
+            <li data-i18n="f8.li4">Listens only on your Tailscale address, never on the local network or the internet. Pair by scanning the QR from the phone app, even from the home screen; it stays paired until you disconnect it</li>
+            <li data-i18n="f8.li5">See and control the whole computer, not just the terminal: the Screen tab shows your desktop on the phone, sign-in screen and UAC prompts included. Touch moves the mouse, the phone keyboard types, and turning the phone sideways fills its screen. It needs a VNC server running as a service on the computer; TermFlow reaches it there and never opens it to the network</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/remote.webp" data-i18n-attr="alt:f8.alt" alt="Settings &gt; Remote Access showing a pairing QR code, next to a phone running the same PowerShell tab" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature" id="voice">
+        <div class="feature-copy">
+          <h2 data-i18n="f9.title">Talk instead of typing</h2>
+          <p data-i18n="f9.text">Hold Space and speak, let go and the text appears at the cursor, cleaned up and ready for you to check before pressing Enter. A short press is still a space. For longer requests press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd> once and just talk: it stops when you pause.</p>
+          <ul>
+            <li data-i18n="f9.li1">Punctuation and spelling fixed, filler words removed, commands and file names written the way you type them</li>
+            <li data-i18n="f9.li2">Knows where you are: commands at a shell prompt, requests in Claude Code, Codex and OpenCode</li>
+            <li data-i18n="f9.li3">Turkish and English, with an OpenRouter model of your choice and your own key; ten seconds of speech cost about a hundredth of a cent</li>
+            <li data-i18n="f9.li4">Off until you turn it on; nothing is recorded unless you hold Space or press Ctrl+Shift+Space, and Esc cancels</li>
+            <li data-i18n="f9.li5">In agent tabs, end with "send" and Enter is pressed for you; add your own names and terms so they are spelled right</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/voice.webp" data-i18n-attr="alt:f9.alt" alt="A dictated command waits at the PowerShell prompt while the Listening indicator shows a second recording" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature" id="agents">
+        <div class="feature-copy">
+          <h2 data-i18n="f10.title">Every agent on your PC, ready to go</h2>
+          <p data-i18n="f10.text">TermFlow Lite finds the agent CLIs you have installed and adds each one to the New Tab menu with its full-access flag. Install a new one and it shows up by itself.</p>
+          <ul>
+            <li data-i18n="f10.li1">Claude Code, Codex, OpenCode, Gemini CLI, Qwen Code, Copilot CLI, Grok, Droid, Kimi, Pi and more, only when they are installed</li>
+            <li data-i18n="f10.li2">The same list in the Explorer right-click menu and on your phone</li>
+            <li data-i18n="f10.li3">Know which tab needs you: a coloured dot, a bell with a count, a taskbar badge, a notification and a sound, driven by the agent's own hooks. Jump to it with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>J</kbd></li>
+            <li data-i18n="f10.li4">Reopen the app and every tab comes back with its output and its Claude or Codex conversation. Claude and Codex limits show in the status bar</li>
+            <li data-i18n="f10.li5">Agent CLIs installed with npm update themselves in the background at start and once a day; each profile shows its version</li>
+            <li data-i18n="f10.li6">Watch Claude Code's background shell tasks and subagents live, each in its own tab: click the count on the tab</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/agents.webp" data-i18n-attr="alt:f10.alt" alt="Settings &gt; Profiles listing the installed agent CLIs with their full-access flags and a notice that a new one was found" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature feature-ide" id="agent-ide">
+        <div class="feature-copy">
+          <p class="feature-kicker" data-i18n="ide.kicker">New: a separate app</p>
+          <h2 data-i18n="ide.title">TermFlow Agent IDE: a workspace for your coding agents</h2>
+          <p data-i18n="ide.text">The same terminal with your projects around it. Every worktree and the agents working in it in one sidebar, and the code they changed one click away.</p>
+          <ul>
+            <li data-i18n="ide.li1">Projects, git worktrees and agent sessions with their live state: working, needs you, done. Group by status or pull request, or open the board</li>
+            <li data-i18n="ide.li2">Start a worktree from a branch, <code>#123</code> or a pull request link and pick the agent that works in it</li>
+            <li data-i18n="ide.li3">Review the diff, comment on lines and send every comment to the agent as one message</li>
+            <li data-i18n="ide.li4">Source control, pull request checks, GitHub tasks and notes per worktree. <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>I</kbd> switches to a plain terminal</li>
+            <li data-i18n="ide.li5">Orchestration: your agent hands mechanical work to another installed agent (OpenCode, Codex, Grok, Claude Code, Antigravity, Gemini CLI, Qwen Code, Copilot CLI, Kimi, Droid), each in its own worktree, then reviews and applies the result</li>
+            <li data-i18n="ide.li6">The project menu in the sidebar opens any agent profile (Claude Code, Codex...) right in that folder</li>
+            <li data-i18n="ide.li7">Chat view: Claude Code and Codex conversations read like a desktop app, with folded tool calls, the files each turn changed, side chats and dictation</li>
+            <li data-i18n="ide.li8">Review checkpoints you can restore, edits right in the diff, a pull request strip with merge readiness, a Run pane and estimated cost per tab</li>
+          </ul>
+          <div class="ide-dl">
+            <a class="btn btn-primary" data-ide-dl="exe" href="https://github.com/umutc6230/termflow-agent-ide/releases/latest" data-i18n="ide.dlWin">Download Agent IDE for Windows</a>
+            <a class="btn btn-quiet" data-ide-dl="appimage" href="https://github.com/umutc6230/termflow-agent-ide/releases/latest" data-i18n="ide.dlLinux">Linux AppImage</a>
+          </div>
+          <p class="ide-note" data-i18n="ide.note">Free, installs next to TermFlow Lite and keeps its own settings.</p>
+        </div>
+        <figure class="shot"><img src="/assets/agent-ide.webp" data-i18n-attr="alt:ide.alt" alt="TermFlow Agent IDE with the projects sidebar, a diff with a review comment and the Source Control panel" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f4.title">Type less, find more</h2>
+          <p data-i18n="f4.text">Commands you ran before appear as a grey suggestion while you type. Press <kbd>→</kbd> to take it.</p>
+          <ul>
+            <li data-i18n="f4.li1">Compiler and test errors like <code>src/app.ts:42:7</code> open at that line in VS Code, Cursor or Windsurf</li>
+            <li data-i18n="f4.li2">Search every command you ran with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>H</kbd></li>
+            <li data-i18n="f4.li3">Run package.json scripts, Git and Docker tasks from the palette with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></li>
+            <li data-i18n="f4.li4">Double-click a word in the line you are typing and type over it. The cursor stays where you are, in the shell and in Claude Code or Codex. Triple-click and press Delete to clear the whole line</li>
+          </ul>
+        </div>
+        <figure class="shot shot-zoom"><img src="/assets/suggest.webp" data-i18n-attr="alt:f4.alt" alt="The prompt shows npm t typed and the rest of npm test suggested in grey" width="1176" height="128" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f5.title">See the screenshots your tools save</h2>
+          <p data-i18n="f5.text">When an agent, a test run or a script saves an image or a video in your project, a preview card shows up in the corner of the terminal. Drop or paste a file and you get the same card.</p>
+          <ul>
+            <li data-i18n="f5.li1">Cards fold into small thumbnails in the info strip so nothing piles up</li>
+            <li data-i18n="f5.li2">Click one to view it full size or play the video, open it, show it in its folder, or insert its path for your agent</li>
+            <li data-i18n="f5.li3">Video thumbnails come from Windows itself, no ffmpeg needed, and nothing leaves your machine</li>
+            <li data-i18n="f5.li4">Copied a screenshot or an image from the browser? Paste it and TermFlow saves it as a PNG and inserts its path, ready for Claude Code or Codex</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/media-cards.webp" data-i18n-attr="alt:f5.alt" alt="npm run capture saves two screenshots and a recording; three preview cards with thumbnails appear in the bottom-right corner of the terminal" width="1075" height="675" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f6.title">Make it feel like yours</h2>
+          <p data-i18n="f6.text">Fifteen themes and a custom palette editor, Mica and Acrylic backdrops on Windows 11, cursor trails and an optional retro CRT screen. Motion can be subtle, full or off, and the system reduce-motion setting always wins.</p>
+          <ul>
+            <li data-i18n="f6.li1">WebGL rendering, ligatures and inline images (Sixel and iTerm2)</li>
+            <li data-i18n="f6.li2">Mechanical or soft key sounds, and confetti when your tests pass, if you want them</li>
+            <li data-i18n="f6.li3">Give a profile a picture and it is drawn in dots, letters or blocks behind your text, at the density and opacity you pick</li>
+          </ul>
+        </div>
+        <figure class="shot"><img src="/assets/crt.webp" data-i18n-attr="alt:f6.alt" alt="TermFlow Lite in the green Matrix theme with scanlines and phosphor glow" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+
+      <article class="feature">
+        <div class="feature-copy">
+          <h2 data-i18n="f7.title">See your year in the terminal</h2>
+          <p data-i18n="f7.text">Wrapped counts your commands, top tools, busiest hour and streaks, and hands out badges like Night Owl and Commit Machine. It is drawn like terminal output, in your terminal font and theme colors. Save it as an image to share.</p>
+          <p class="note" data-i18n="f7.note">Wrapped stores counters and tool names only, never arguments or output, and nothing leaves your machine.</p>
+        </div>
+        <figure class="shot"><img src="/assets/wrapped-ascii.webp?v=2" data-i18n-attr="alt:f7.alt" alt="TermFlow Wrapped drawn as ASCII terminal output: command counts, top tools as bars, an hourly block chart and a badge checklist" width="1375" height="875" loading="lazy" /></figure>
+      </article>
+    </section>
+
+    <section class="more" aria-labelledby="more-title">
+      <h2 id="more-title" data-i18n="more.title">Also in the box</h2>
+      <dl>
+        <div><dt data-i18n="more.ssh">SSH that survives a dropped link</dt><dd data-i18n="more.sshText">Saved hosts use your own OpenSSH. Attach to tmux or screen so builds keep running.</dd></div>
+        <div><dt data-i18n="more.files">File panel</dt><dd data-i18n="more.filesText">Ctrl+Shift+E lists the folder you are in and follows every cd. Double-click a file to open it in your editor.</dd></div>
+        <div><dt data-i18n="more.restore">Session restore</dt><dd data-i18n="more.restoreText">Tabs, folders and the split layout come back on the next launch.</dd></div>
+        <div><dt data-i18n="more.quake">Quake mode</dt><dd data-i18n="more.quakeText">Drop the window from the top of the screen with a global hotkey.</dd></div>
+        <div><dt data-i18n="more.broadcast">Broadcast input</dt><dd data-i18n="more.broadcastText">Type once into every pane of a split with <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>B</kbd>. Receiving panes get a red frame, and SSH panes show their host.</dd></div>
+        <div><dt data-i18n="more.open">Open in TermFlow Lite</dt><dd data-i18n="more.openText">Start any shell or agent in a folder from the Windows Explorer menu.</dd></div>
+        <div><dt data-i18n="more.tray">Close to tray</dt><dd data-i18n="more.trayText">Closing the window keeps terminals and agents alive.</dd></div>
+        <div><dt data-i18n="more.prs">GitHub pull requests</dt><dd data-i18n="more.prsText">Open a pull request in its own worktree with any agent, using your existing gh login.</dd></div>
+        <div><dt data-i18n="more.widget">Widget view</dt><dd data-i18n="more.widgetText">Shrink to a compact status widget in the corner. Sessions keep running; one click brings the full window back.</dd></div>
+        <div><dt data-i18n="more.inbox">Agent inbox</dt><dd data-i18n="more.inboxText">A redacted timeline of approvals, tool calls, completions and failures across tabs.</dd></div>
+        <div><dt data-i18n="more.startup">Launch at startup</dt><dd data-i18n="more.startupText">Start with Windows sign-in, from Settings or your phone.</dd></div>
+        <div><dt data-i18n="more.updates">Automatic updates</dt><dd data-i18n="more.updatesText">The installed app checks for releases and updates when you confirm.</dd></div>
+      </dl>
+    </section>
+
+    <section class="download" id="download">
+      <div class="download-head">
+        <h2 data-i18n="dl.title">Get TermFlow Lite</h2>
+        <p><span data-i18n="free">Free to use.</span> <span data-version-sentence>Version 1.32.0</span>.</p>
+      </div>
+      <div class="dl-grid">
+        <a class="dl dl-main" data-dl="exe" href="https://github.com/umutc6230/termflow-lite/releases/download/v1.32.0/TermFlow-Lite-1.32.0-x64.exe">
+          <span class="dl-os" data-i18n="dl.winOs">Windows installer</span>
+          <span class="dl-file" data-file="exe">TermFlow-Lite-1.32.0-x64.exe</span>
+          <span class="dl-hint" data-i18n="dl.winHint">Windows 10 and 11, 64-bit</span>
+        </a>
+        <a class="dl" data-dl="zip" href="https://github.com/umutc6230/termflow-lite/releases/download/v1.32.0/TermFlow-Lite-1.32.0-x64.zip">
+          <span class="dl-os" data-i18n="dl.zipOs">Windows portable</span>
+          <span class="dl-file" data-file="zip">TermFlow-Lite-1.32.0-x64.zip</span>
+          <span class="dl-hint" data-i18n="dl.zipHint">No installer, unzip and run</span>
+        </a>
+        <a class="dl" data-dl="appimage" href="https://github.com/umutc6230/termflow-lite/releases/download/v1.32.0/TermFlow-Lite-1.32.0-x86_64.AppImage">
+          <span class="dl-os">Linux AppImage</span>
+          <span class="dl-file" data-file="appimage">TermFlow-Lite-1.32.0-x86_64.AppImage</span>
+          <span class="dl-hint" data-i18n="dl.appimageHint">Most x64 distributions</span>
+        </a>
+        <a class="dl" data-dl="deb" href="https://github.com/umutc6230/termflow-lite/releases/download/v1.32.0/TermFlow-Lite-1.32.0-amd64.deb">
+          <span class="dl-os" data-i18n="dl.debOs">Debian and Ubuntu</span>
+          <span class="dl-file" data-file="deb">TermFlow-Lite-1.32.0-amd64.deb</span>
+          <span class="dl-hint" data-i18n="dl.debHint">.deb package, x64</span>
+        </a>
+      </div>
+      <div class="silent">
+        <p data-i18n="dl.silent">Installing on many machines? The Windows installer runs silently:</p>
+        <pre><code><span data-file="exe">TermFlow-Lite-1.32.0-x64.exe</span> /S</code></pre>
+      </div>
+      <div class="dl-foot">
+        <p class="release-link"><a data-release-notes href="https://github.com/umutc6230/termflow-lite/releases/tag/v1.32.0" target="_blank" rel="noopener noreferrer" data-i18n="dl.notes">Read what changed in this release</a></p>
+        <div class="support">
+          <span data-i18n="support">Enjoying TermFlow Lite? It is free, and a coffee keeps it going.</span>
+          <a class="btn btn-coffee" href="https://buymeacoffee.com/palamut62" target="_blank" rel="noopener noreferrer">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h13v5a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V8Z" fill="currentColor" /><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" fill="none" stroke="currentColor" stroke-width="2" /><path d="M8 2.5c0 1.2 1 1.3 1 2.5M12 2.5c0 1.2 1 1.3 1 2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+            <span data-i18n="coffee">Buy me a coffee</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-brand">
+      <img src="/assets/icon-256.png" alt="" width="28" height="28" />
+      <span>TermFlow Lite</span>
+    </div>
+    <p class="owner"><span data-i18n="owner">Product Owner: Umut Çelik</span>
+      <a href="https://x.com/umutc6230" target="_blank" rel="noopener noreferrer">X</a>
+      <a href="https://github.com/umutc6230" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </p>
+    <p class="foot-links">
+      <a href="https://github.com/umutc6230/termflow-lite/releases" target="_blank" rel="noopener noreferrer" data-i18n="foot.releases">All releases</a>
+      <a href="https://github.com/umutc6230/termflow-agent-ide/releases" target="_blank" rel="noopener noreferrer" data-i18n="foot.ideReleases">Agent IDE releases</a>
+      <a href="https://github.com/umutc6230/termflow-lite/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="foot.license">License</a>
+    </p>
+  </footer>
+
+  <script src="/i18n.js" defer></script>
+  <script src="/main.js" defer></script>
+</body>
+</html>

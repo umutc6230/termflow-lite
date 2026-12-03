@@ -1,0 +1,150 @@
+/* Kompakt widget, "ayni kumas" (kullanici secimi 2026-10-15, docs/agent-ide/widget-options.html):
+   sekme cubugunun zemini, uygulamanin yazi tipi ve temanin renkleri. Durum: nokta + kisa kelime;
+   tek vurgu, seni bekleyen satirin serit ve hafif zemini. Windows dugmeleri ayni zemini alir (widgetStore). */
+
+.tf-widget {
+  --bg: var(--tab-background, #252526);
+  --fg: var(--tab-active-foreground, var(--app-foreground, #cccccc));
+  --muted: var(--tab-inactive-foreground, #8b8b8b);
+  --line: var(--border-color, #3c3c3c);
+  --run: var(--term-blue, #4fc1ff);
+  --done: var(--term-green, #4ec9b0);
+  --warn: var(--term-yellow, #e5c07b);
+  --alert: var(--term-red, #f48771);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 13px/20px 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.tf-widget *,
+.tf-widget *::before,
+.tf-widget *::after {
+  box-sizing: border-box;
+}
+
+.tf-header {
+  flex: 0 0 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  white-space: nowrap;
+  -webkit-app-region: drag;
+}
+
+.tf-widget.is-collapsed .tf-header {
+  flex-basis: 100%;
+  height: 100%;
+}
+
+.tf-title { flex: 0 0 auto; font-weight: 600; }
+.tf-head-note { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: 6px; overflow: hidden; font-size: 12px; color: var(--muted); }
+.tf-inline-summary { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
+
+.tf-widget button {
+  -webkit-app-region: no-drag;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tf-widget button:focus-visible {
+  outline: 1px solid var(--accent-color, var(--run));
+  outline-offset: 1px;
+}
+
+.tf-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--muted) !important;
+  border-radius: 5px;
+}
+
+.tf-icon:hover { color: var(--fg) !important; background: color-mix(in srgb, var(--fg) 9%, transparent) !important; }
+.tf-icon[aria-pressed='true'] { color: var(--fg) !important; }
+
+.tf-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 6px 6px;
+  overflow: hidden;
+}
+
+.tf-widget.is-collapsed .tf-body { display: none; }
+
+.tf-row {
+  display: grid !important;
+  width: 100%;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 10px !important;
+  border-radius: 6px;
+}
+
+.tf-row:hover { background: color-mix(in srgb, var(--fg) 6%, transparent) !important; }
+
+/* Tek vurgu: seni bekleyen satir. */
+.tf-row[data-state='needs-you'] {
+  background: color-mix(in srgb, var(--warn) 13%, transparent) !important;
+  box-shadow: inset 2px 0 0 var(--warn);
+}
+
+.tf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+
+[data-state='running'] .tf-dot, .tf-dot[data-state='running'] { background: var(--run); }
+[data-state='done'] .tf-dot, .tf-dot[data-state='done'] { background: var(--done); }
+[data-state='needs-you'] .tf-dot, .tf-dot[data-state='needs-you'] { background: var(--warn); }
+[data-state='failed'] .tf-dot, .tf-dot[data-state='failed'] { background: var(--alert); }
+
+/* Calisan oturumun noktasi yavasca nefes alir; hareket kapaliyken durur. */
+[data-state='running'] .tf-dot { animation: tf-breathe 1.8s ease-in-out infinite; }
+@keyframes tf-breathe { 50% { opacity: .35; } }
+
+.tf-task { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tf-task b { font-weight: 600; }
+
+.tf-time { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; }
+[data-state='needs-you'] .tf-time { color: var(--warn); font-weight: 600; }
+[data-state='failed'] .tf-time { color: var(--alert); }
+
+.tf-empty { padding: 8px 10px; color: var(--muted); }
+.tf-more { padding: 6px 10px !important; font-size: 12px; color: var(--muted) !important; }
+.tf-more:hover { color: var(--fg) !important; }
+
+.tf-c-muted { color: var(--muted); }
+.tf-c-warn { color: var(--warn); font-weight: 600; }
+.tf-c-alert { color: var(--alert); }
+
+@media (prefers-reduced-motion: reduce) {
+  .tf-widget *, .tf-widget *::before, .tf-widget *::after { animation: none !important; transition: none !important; }
+}
+
+:root[data-motion='off'] .tf-widget * { animation: none !important; }
