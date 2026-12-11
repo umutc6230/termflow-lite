@@ -6,7 +6,7 @@ import { execFile, spawn } from 'child_process'
 import { readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import { promisify } from 'util'
-import { DELEGATE_AGENT_KINDS, type DelegateAgentKind } from '../shared/types'
+import { DELEGATE_AGENT_KINDS, type AgentPermissionMode, type DelegateAgentKind } from '../shared/types'
 import { cliInvocation } from './terminal/cli'
 import { createWorktree, removeWorktree } from './worktree'
 import { killProcessTree, runSetupCommand } from './worktreeSetup'
@@ -30,39 +30,75 @@ export const isDelegateAgent = (value: unknown): value is DelegateAgent =>
 const safePrompt = (prompt: string): string => (/^\s*-/.test(prompt) ? `Task: ${prompt}` : prompt)
 
 /**
- * Dilim 0'da bu PC'de dogrulanan headless komutlar. Tam izin bayraklari yalniz tek kullanimlik worktree
- * icindir: Codex `workspace-write` Windows'ta dosya yazamadi, Grok `acceptEdits` gorevi iptal etti.
- * Klasor her ajana acikca verilir: OpenCode spawn cwd'sini degil miras `PWD`'yi kullanip baska depoya yazdi.
+ * Devredilen gorevde izin bayraklari. Headless calistirmada onay soracak kimse yok, bu yuzden:
+ * - `safe` (salt okunur) devri reddedilir: degisiklik yapmayan gorev zaten basarisiz sayilir.
+ * - `workspace` ve `edits` ayni seye denk gelir: dosya duzenleme serbest, shell/ag kisitli. Bunu dogrulanmis
+ *   bir bayrakla yapamayan ajan sessizce tam izne yukseltilmez, hata doner.
+ * - `full` eski davranistir (tam izin, yalniz tek kullanimlik worktree icin dusunuldu).
+ * Codex `workspace-write` Windows'ta dosya yazamadi, Grok `acceptEdits` gorevi iptal etti (dilim 0).
  */
-export function headlessCommand(agent: DelegateAgent, prompt: string, cwd: string, model?: string): { command: string; args: string[] } {
+export function delegatePermissionArgs(agent: DelegateAgent, mode: AgentPermissionMode, platform: NodeJS.Platform = process.platform): { args: string[] } | { error: string } {
+  if (mode === 'safe') return { error: 'Delegation is not available in Safe (read-only) mode: a delegated task must change files. Choose Workspace, Edits or Full access.' }
+  if (mode === 'full') {
+    switch (agent) {
+      case 'opencode': return { args: ['--auto'] }
+      case 'codex': return { args: ['--dangerously-bypass-approvals-and-sandbox'] }
+      case 'grok': return { args: ['--always-approve'] }
+      case 'claude': case 'agy': return { args: ['--dangerously-skip-permissions'] }
+      case 'gemini': case 'qwen': return { args: ['--approval-mode', 'yolo'] }
+      case 'copilot': return { args: ['--allow-all'] }
+      case 'kimi': return { args: ['--auto'] }
+      case 'droid': return { args: ['--auto', 'high'] }
+    }
+  }
+  switch (agent) {
+    case 'claude': return { args: ['--permission-mode', 'acceptEdits'] }
+    case 'gemini': case 'qwen': return { args: ['--approval-mode', 'auto_edit'] }
+    case 'codex':
+      if (platform === 'win32') return { error: 'Codex cannot write files in its workspace sandbox on Windows. Delegating to Codex needs Full access.' }
+      return { args: ['--sandbox', 'workspace-write'] }
+    default:
+      return { error: `${agent} has no verified edits-only mode for headless runs. Delegating to it needs Full access.` }
+  }
+}
+
+/**
+ * Dilim 0'da bu PC'de dogrulanan headless komutlar; izin bayraklari `delegatePermissionArgs`'tan gelir.
+ * Klasor her ajana acikca verilir: OpenCode spawn cwd'sini degil miras `PWD`'yi kullanip baska depoya yazdi.
+ * Mod desteklenmiyorsa hata firlatir.
+ */
+export function headlessCommand(agent: DelegateAgent, prompt: string, cwd: string, model: string | undefined, mode: AgentPermissionMode): { command: string; args: string[] } {
+  const perm = delegatePermissionArgs(agent, mode)
+  if ('error' in perm) throw new Error(perm.error)
+  const p = perm.args
   const text = safePrompt(prompt)
   const m = model?.trim()
   switch (agent) {
     case 'opencode':
-      return { command: 'opencode', args: ['run', '--dir', cwd, ...(m ? ['-m', m] : []), '--auto', '--format', 'json', text] }
+      return { command: 'opencode', args: ['run', '--dir', cwd, ...(m ? ['-m', m] : []), ...p, '--format', 'json', text] }
     case 'codex':
       return {
         command: 'codex',
-        args: ['exec', '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '--json', '-C', cwd, '-o', join(cwd, CODEX_LAST_MESSAGE), ...(m ? ['-m', m] : []), text]
+        args: ['exec', ...p, '--skip-git-repo-check', '--json', '-C', cwd, '-o', join(cwd, CODEX_LAST_MESSAGE), ...(m ? ['-m', m] : []), text]
       }
     case 'grok':
-      return { command: 'grok', args: ['-p', text, '--always-approve', '--output-format', 'json', '--cwd', cwd, ...(m ? ['-m', m] : [])] }
+      return { command: 'grok', args: ['-p', text, ...p, '--output-format', 'json', '--cwd', cwd, ...(m ? ['-m', m] : [])] }
     // Claude'un klasor bayragi yok: spawn cwd + PWD (runDelegatedTask) yeter. Saglayici profilleri model/anahtari env ile verir.
     case 'claude':
-      return { command: 'claude', args: ['-p', text, '--dangerously-skip-permissions', '--output-format', 'json', ...(m ? ['--model', m] : [])] }
+      return { command: 'claude', args: ['-p', text, ...p, '--output-format', 'json', ...(m ? ['--model', m] : [])] }
     // Asagidakiler `--help` ile dogrulandi; cikti duz metin (son mesaj = stdout sonu). Klasor spawn cwd'sinden gelir.
     case 'agy':
-      return { command: 'agy', args: ['-p', text, '--dangerously-skip-permissions', ...(m ? ['--model', m] : [])] }
+      return { command: 'agy', args: ['-p', text, ...p, ...(m ? ['--model', m] : [])] }
     case 'gemini':
-      return { command: 'gemini', args: ['--approval-mode', 'yolo', ...(m ? ['-m', m] : []), '-p', text] }
+      return { command: 'gemini', args: [...p, ...(m ? ['-m', m] : []), '-p', text] }
     case 'qwen':
-      return { command: 'qwen', args: ['--approval-mode', 'yolo', ...(m ? ['-m', m] : []), '-p', text] }
+      return { command: 'qwen', args: [...p, ...(m ? ['-m', m] : []), '-p', text] }
     case 'copilot':
-      return { command: 'copilot', args: ['--allow-all', ...(m ? ['--model', m] : []), '-p', text] }
+      return { command: 'copilot', args: [...p, ...(m ? ['--model', m] : []), '-p', text] }
     case 'kimi':
-      return { command: 'kimi', args: ['--auto', ...(m ? ['-m', m] : []), '-p', text] }
+      return { command: 'kimi', args: [...p, ...(m ? ['-m', m] : []), '-p', text] }
     case 'droid':
-      return { command: 'droid', args: ['exec', '--auto', 'high', '--cwd', cwd, ...(m ? ['-m', m] : []), text] }
+      return { command: 'droid', args: ['exec', ...p, '--cwd', cwd, ...(m ? ['-m', m] : []), text] }
   }
 }
 
@@ -151,6 +187,8 @@ export interface DelegatedTaskInput {
   /** Kabul kriteri; worktree'de sistem kabugunda calisir, cikis 0 olmali. */
   checkCommand?: string
   timeoutMs?: number
+  /** Ajanin izin modu; `delegatePermissionArgs` desteklemiyorsa gorev baslamadan basarisiz olur. */
+  permissionMode: AgentPermissionMode
   /** Ajana eklenecek ortam (saglayici profilinin base URL / model / anahtari). Sonuca yazilmaz. */
   env?: Record<string, string>
   /** Worktree olusur olusmaz cagrilir: kayit hemen diske yazilsin, surec coktugunde yetim kalmasin. */
@@ -228,6 +266,8 @@ export function runDelegatedTask(input: DelegatedTaskInput): DelegatedTaskRun {
   const fail = (error: string, extra: Partial<DelegatedTaskResult> = {}): DelegatedTaskResult => ({ ...base, status: 'failed', error, durationMs: Date.now() - started, ...extra })
 
   const done = (async (): Promise<DelegatedTaskResult> => {
+    const perm = delegatePermissionArgs(input.agent, input.permissionMode)
+    if ('error' in perm) return fail(perm.error)
     const created = await createWorktree({ repoRoot: input.repoRoot, branch })
     if (!created.ok) return fail(created.error)
     const cwd = created.worktree.path
@@ -236,7 +276,7 @@ export function runDelegatedTask(input: DelegatedTaskInput): DelegatedTaskRun {
 
     let invocation: { file: string; args: string[] }
     try {
-      const { command, args } = headlessCommand(input.agent, input.prompt, cwd, input.model)
+      const { command, args } = headlessCommand(input.agent, input.prompt, cwd, input.model, input.permissionMode)
       invocation = input.invocation ?? cliInvocation(command, args)
     } catch (error) {
       return fail((error as Error).message, { worktreePath: cwd })

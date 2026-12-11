@@ -50,7 +50,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
 
   it('runs the agent in its own worktree, reports the diff and passes the check', async () => {
     const script = `require('fs').writeFileSync('out.txt','x');console.log(JSON.stringify({type:'text',part:{type:'text',text:'tamam'}}))`
-    const result = await runDelegatedTask({
+    const result = await runDelegatedTask({ permissionMode: 'full',
       id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script),
       checkCommand: `node -e "process.exit(require('fs').existsSync('out.txt')?0:1)"`
     }).done
@@ -72,7 +72,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
 
   it('gives the agent the worktree as PWD, not the parent process directory', async () => {
     const script = `require('fs').writeFileSync(require('path').join(process.env.PWD,'pwd.txt'),process.cwd())`
-    const result = await runDelegatedTask({ id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script) }).done
+    const result = await runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script) }).done
     expect(result.status).toBe('done')
     expect(result.changedFiles).toEqual(['pwd.txt'])
     expect(existsSync(join(process.cwd(), 'pwd.txt'))).toBe(false)
@@ -80,14 +80,14 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
   })
 
   it('fails when the agent exits 0 without changing anything', async () => {
-    const result = await runDelegatedTask({ id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent('') }).done
+    const result = await runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent('') }).done
     expect(result.status).toBe('failed')
     expect(result.error).toBe('Agent made no changes')
     await discardTask(repo, result)
   })
 
   it('fails with the check output when the acceptance check does not pass', async () => {
-    const result = await runDelegatedTask({
+    const result = await runDelegatedTask({ permissionMode: 'full',
       id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p',
       invocation: fakeAgent(`require('fs').writeFileSync('a.txt','x')`),
       checkCommand: 'node -e "console.log(\'nope\');process.exit(3)"'
@@ -101,7 +101,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
 
   it('reports a provider error even when files changed', async () => {
     const script = `require('fs').writeFileSync('a.txt','x');console.log(JSON.stringify({type:'error',error:{data:{message:'Insufficient Balance'}}}));process.exit(1)`
-    const result = await runDelegatedTask({ id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script) }).done
+    const result = await runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script) }).done
     expect(result.status).toBe('failed')
     expect(result.error).toBe('Insufficient Balance')
     await discardTask(repo, result)
@@ -114,7 +114,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
       `require('fs').writeFileSync(${JSON.stringify(pidFile)},String(c.pid))`,
       'setInterval(()=>{},1000)'
     ].join(';')
-    const result = await runDelegatedTask({ id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script), timeoutMs: 2000 }).done
+    const result = await runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent(script), timeoutMs: 2000 }).done
     expect(result.status).toBe('timeout')
     const grandchild = Number(readFileSync(pidFile, 'utf8'))
     let waited = 0
@@ -127,7 +127,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
   }, 20_000)
 
   it('cancels a running task', async () => {
-    const run = runDelegatedTask({ id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent('setInterval(()=>{},1000)') })
+    const run = runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent('setInterval(()=>{},1000)') })
     setTimeout(() => run.cancel(), 1500)
     const result = await run.done
     expect(result.status).toBe('cancelled')
@@ -135,7 +135,7 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
   }, 20_000)
 
   it('fails cleanly when the repository does not exist', async () => {
-    const result = await runDelegatedTask({ id: id(), repoRoot: join(sandbox, 'missing'), agent: 'opencode', prompt: 'p' }).done
+    const result = await runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: join(sandbox, 'missing'), agent: 'opencode', prompt: 'p' }).done
     expect(result.status).toBe('failed')
     expect(result.worktreePath).toBeUndefined()
   })

@@ -1,51 +1,75 @@
 import { describe, expect, it, vi } from 'vitest'
 import { join } from 'path'
-import { discardTask, finishRemoval, headlessCommand, isDelegateAgent, parseAgentOutput, taskBranch } from './agentRunner'
+import { delegatePermissionArgs, discardTask, finishRemoval, headlessCommand, isDelegateAgent, parseAgentOutput, taskBranch } from './agentRunner'
 
 const WT = join('/repo', '.termflow-worktrees', 'app', 'deleg-x')
 
 describe('headlessCommand', () => {
   it('builds the verified OpenCode command with an optional model', () => {
-    expect(headlessCommand('opencode', 'fix it', WT, 'opencode/glm-5.3-flash-free')).toEqual({
+    expect(headlessCommand('opencode', 'fix it', WT, 'opencode/glm-5.3-flash-free', 'full')).toEqual({
       command: 'opencode',
       args: ['run', '--dir', WT, '-m', 'opencode/glm-5.3-flash-free', '--auto', '--format', 'json', 'fix it']
     })
-    expect(headlessCommand('opencode', 'fix it', WT).args).toEqual(['run', '--dir', WT, '--auto', '--format', 'json', 'fix it'])
+    expect(headlessCommand('opencode', 'fix it', WT, undefined, 'full').args).toEqual(['run', '--dir', WT, '--auto', '--format', 'json', 'fix it'])
   })
 
   it('always names the worktree explicitly (OpenCode ignored the spawn cwd)', () => {
-    const codex = headlessCommand('codex', 'x', WT).args
+    const codex = headlessCommand('codex', 'x', WT, undefined, 'full').args
     expect(codex[codex.indexOf('-C') + 1]).toBe(WT)
     expect(codex[codex.indexOf('-o') + 1]).toBe(join(WT, '.termflow-last-message.txt'))
-    const grok = headlessCommand('grok', 'x', WT).args
+    const grok = headlessCommand('grok', 'x', WT, undefined, 'full').args
     expect(grok[grok.indexOf('--cwd') + 1]).toBe(WT)
   })
 
   it('builds Codex and Grok commands with full permissions for the throwaway worktree', () => {
-    const codex = headlessCommand('codex', 'x', WT, 'gpt-5')
+    const codex = headlessCommand('codex', 'x', WT, 'gpt-5', 'full')
     expect(codex.args.slice(0, 4)).toEqual(['exec', '--dangerously-bypass-approvals-and-sandbox', '--skip-git-repo-check', '--json'])
     expect(codex.args).toContain('-o')
     expect(codex.args.slice(-3)).toEqual(['-m', 'gpt-5', 'x'])
-    expect(headlessCommand('grok', 'x', WT).args).toEqual(['-p', 'x', '--always-approve', '--output-format', 'json', '--cwd', WT])
+    expect(headlessCommand('grok', 'x', WT, undefined, 'full').args).toEqual(['-p', 'x', '--always-approve', '--output-format', 'json', '--cwd', WT])
   })
 
   it('keeps a multi-line prompt with quotes as one argument', () => {
     const prompt = 'line "one"\nline \'two\' & | > %PATH%'
-    expect(headlessCommand('opencode', prompt, WT).args.at(-1)).toBe(prompt)
+    expect(headlessCommand('opencode', prompt, WT, undefined, 'full').args.at(-1)).toBe(prompt)
   })
 
   it('never lets a prompt be parsed as a flag', () => {
-    expect(headlessCommand('opencode', '--help', WT).args.at(-1)).toBe('Task: --help')
-    expect(headlessCommand('grok', ' -rf', WT).args[1]).toBe('Task:  -rf')
+    expect(headlessCommand('opencode', '--help', WT, undefined, 'full').args.at(-1)).toBe('Task: --help')
+    expect(headlessCommand('grok', ' -rf', WT, undefined, 'full').args[1]).toBe('Task:  -rf')
   })
 
   it('builds the Claude print command (model optional, folder comes from cwd + PWD)', () => {
-    expect(headlessCommand('claude', 'x', WT, 'haiku').args).toEqual(['-p', 'x', '--dangerously-skip-permissions', '--output-format', 'json', '--model', 'haiku'])
-    expect(headlessCommand('claude', 'x', WT).args).not.toContain('--model')
+    expect(headlessCommand('claude', 'x', WT, 'haiku', 'full').args).toEqual(['-p', 'x', '--dangerously-skip-permissions', '--output-format', 'json', '--model', 'haiku'])
+    expect(headlessCommand('claude', 'x', WT, undefined, 'full').args).not.toContain('--model')
   })
 
   it('ignores a blank model', () => {
-    expect(headlessCommand('grok', 'x', WT, '  ').args).not.toContain('-m')
+    expect(headlessCommand('grok', 'x', WT, '  ', 'full').args).not.toContain('-m')
+  })
+})
+
+describe('delegation permission modes', () => {
+  it('refuses Safe mode for every agent', () => {
+    expect(delegatePermissionArgs('claude', 'safe')).toMatchObject({ error: expect.stringContaining('Safe') })
+    expect(() => headlessCommand('codex', 'x', WT, undefined, 'safe')).toThrow(/Safe/)
+  })
+
+  it('uses edits-only flags in Workspace and Edits mode, never the bypass flags', () => {
+    for (const mode of ['workspace', 'edits'] as const) {
+      const claude = headlessCommand('claude', 'x', WT, undefined, mode).args
+      expect(claude).toEqual(['-p', 'x', '--permission-mode', 'acceptEdits', '--output-format', 'json'])
+      expect(delegatePermissionArgs('codex', mode, 'linux')).toEqual({ args: ['--sandbox', 'workspace-write'] })
+      expect(headlessCommand('gemini', 'x', WT, undefined, mode).args).toEqual(['--approval-mode', 'auto_edit', '-p', 'x'])
+      expect(headlessCommand('qwen', 'x', WT, undefined, mode).args).not.toContain('yolo')
+    }
+  })
+
+  it('does not silently escalate agents without a verified edits-only mode', () => {
+    for (const agent of ['opencode', 'grok', 'agy', 'copilot', 'kimi', 'droid'] as const) {
+      expect(delegatePermissionArgs(agent, 'workspace')).toMatchObject({ error: expect.stringContaining('Full access') })
+    }
+    expect(delegatePermissionArgs('codex', 'workspace', 'win32')).toMatchObject({ error: expect.stringContaining('Windows') })
   })
 })
 
@@ -158,9 +182,9 @@ describe('helpers', () => {
 
 describe('plain-text delegate agents', () => {
   it('builds full-permission headless commands with model and cwd', () => {
-    expect(headlessCommand('agy', 'do it', '/w', 'm1')).toEqual({ command: 'agy', args: ['-p', 'do it', '--dangerously-skip-permissions', '--model', 'm1'] })
-    expect(headlessCommand('gemini', 'do it', '/w').args).toEqual(['--approval-mode', 'yolo', '-p', 'do it'])
-    expect(headlessCommand('droid', 'do it', '/w', 'x').args).toEqual(['exec', '--auto', 'high', '--cwd', '/w', '-m', 'x', 'do it'])
+    expect(headlessCommand('agy', 'do it', '/w', 'm1', 'full')).toEqual({ command: 'agy', args: ['-p', 'do it', '--dangerously-skip-permissions', '--model', 'm1'] })
+    expect(headlessCommand('gemini', 'do it', '/w', undefined, 'full').args).toEqual(['--approval-mode', 'yolo', '-p', 'do it'])
+    expect(headlessCommand('droid', 'do it', '/w', 'x', 'full').args).toEqual(['exec', '--auto', 'high', '--cwd', '/w', '-m', 'x', 'do it'])
   })
 
   it('uses cleaned stdout as the last message', () => {

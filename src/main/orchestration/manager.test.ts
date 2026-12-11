@@ -4,7 +4,7 @@ import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type AppSettings } from '../../shared/types'
 import type { DelegatedTaskInput, DelegatedTaskResult } from '../agentRunner'
-import { listTargets, resolveTarget, TaskManager, type ResolvedTarget, type TargetContext } from './manager'
+import { delegationMode, listTargets, resolveTarget, TaskManager, type ResolvedTarget, type TargetContext } from './manager'
 
 const REPO = join(tmpdir(), 'repo')
 
@@ -57,7 +57,7 @@ interface Pending {
 describe('TaskManager', () => {
   let dir = ''
   let pending: Pending[] = []
-  let settings = settingsWith()
+  let settings = settingsWith({ permissionMode: 'full' })
   let ids = 0
 
   const fakeRun = (input: DelegatedTaskInput) => {
@@ -85,7 +85,7 @@ describe('TaskManager', () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'termflow-orch-'))
     pending = []
-    settings = settingsWith()
+    settings = settingsWith({ permissionMode: 'full' })
     ids = 0
   })
   afterEach(() => rmSync(dir, { recursive: true, force: true }))
@@ -100,12 +100,34 @@ describe('TaskManager', () => {
     expect(m.list()).toEqual([])
   })
 
+  it('applies the delegation permission mode and refuses unsupported ones before queueing', async () => {
+    const m = manager()
+    settings = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'safe' }
+    expect(await m.submit({ target: 'cx', prompt: 'x', cwd: REPO })).toMatchObject({ error: expect.stringContaining('Safe') })
+    settings = settingsWith({ permissionMode: 'workspace', targets: { oc: { enabled: true, model: '', permissionMode: 'workspace' } } })
+    expect(await m.submit({ target: 'oc', prompt: 'x', cwd: REPO })).toMatchObject({ error: expect.stringContaining('Full access') })
+    expect(m.list()).toEqual([])
+    settings = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'edits' }
+    if (process.platform !== 'win32') {
+      await m.submit({ target: 'cx', prompt: 'x', cwd: REPO })
+      expect(pending[0].input.permissionMode).toBe('edits')
+    }
+  })
+
+  it('runs OpenCode with Full access by default, unless its target overrides it', () => {
+    const base = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'workspace' as const }
+    expect(delegationMode(base, 'opencode')).toBe('full')
+    expect(delegationMode(base, 'codex')).toBe('workspace')
+    const overridden = { ...base, orchestration: { ...base.orchestration, targets: { opencode: { enabled: true, model: '', permissionMode: 'safe' as const } } } }
+    expect(delegationMode(overridden, 'opencode')).toBe('safe')
+  })
+
   it('runs a task with the resolved target, env and timeout, then records the result', async () => {
     const changes = vi.fn()
     const m = manager({ onChange: changes })
     const task = await m.submit({ target: 'cx', model: 'gpt', prompt: 'do it', cwd: join(REPO, 'src'), checkCommand: 'npm test', timeoutS: 5, requestedBy: 'claude-code' })
     expect(task).toMatchObject({ id: 't1', status: 'running', repoRoot: REPO, branch: 'deleg/t1', requestedBy: 'claude-code' })
-    expect(pending[0].input).toMatchObject({ id: 't1', repoRoot: REPO, agent: 'codex', model: 'gpt', prompt: 'do it', checkCommand: 'npm test', timeoutMs: 30_000, env: { K: 'v' } })
+    expect(pending[0].input).toMatchObject({ id: 't1', repoRoot: REPO, agent: 'codex', model: 'gpt', prompt: 'do it', checkCommand: 'npm test', timeoutMs: 30_000, env: { K: 'v' }, permissionMode: 'full' })
     pending[0].finish()
     await tick()
     expect(m.get('t1')).toMatchObject({ status: 'done', lastMessage: 'ok', commit: 'abc', changedFiles: ['a.txt'] })
@@ -114,7 +136,7 @@ describe('TaskManager', () => {
   })
 
   it('respects the concurrency limit and runs OpenCode one at a time', async () => {
-    settings = settingsWith({ maxConcurrent: 2 })
+    settings = settingsWith({ maxConcurrent: 2, permissionMode: 'full' })
     const m = manager()
     await m.submit({ target: 'oc', prompt: 'a', cwd: REPO })
     await m.submit({ target: 'oc', prompt: 'b', cwd: REPO })
@@ -129,7 +151,7 @@ describe('TaskManager', () => {
   })
 
   it('cancels queued and running tasks and waits for completion', async () => {
-    settings = settingsWith({ maxConcurrent: 1 })
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'full' })
     const m = manager()
     await m.submit({ target: 'cx', prompt: 'a', cwd: REPO })
     await m.submit({ target: 'cx', prompt: 'b', cwd: REPO })

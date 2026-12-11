@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, isAbsolute } from 'path'
 import { normalizeAsciiBackgrounds } from '../../shared/asciiBackground'
-import { DEFAULT_SETTINGS, MEMORY_INTERVAL_MS, ORCHESTRATION_TARGET_ID, type AppSettings, type ProviderProfile, type WorktreeMeta } from '../../shared/types'
+import { AGENT_PERMISSION_MODES, type AgentPermissionMode, DEFAULT_SETTINGS, MEMORY_INTERVAL_MS, ORCHESTRATION_TARGET_ID, type AppSettings, type ProviderProfile, type WorktreeMeta } from '../../shared/types'
 import { normalizeSetupSteps } from '../../shared/worktreeSetup'
 import { EDITION } from '../../shared/edition'
 import { PUSH_TOPIC, newPushTopic, normalizePushServer } from '../remote/phonePush'
@@ -39,13 +39,15 @@ export function normalizeOrchestrationSettings(value: unknown): AppSettings['orc
   const targets = Object.fromEntries(Object.entries(raw).slice(0, 50).flatMap(([id, target]) => {
     if (!TARGET_ID.test(id) || !target || typeof target !== 'object') return []
     const model = typeof target.model === 'string' ? target.model.trim().slice(0, 200) : ''
-    return [[id, { enabled: target.enabled !== false, model }]]
+    const mode = (target as { permissionMode?: unknown }).permissionMode
+    return [[id, { enabled: target.enabled !== false, model, ...((AGENT_PERMISSION_MODES as readonly unknown[]).includes(mode) ? { permissionMode: mode as AgentPermissionMode } : {}) }]]
   }))
   return {
     enabled: input.enabled === true,
     maxConcurrent: clampInt(input.maxConcurrent, 1, 4, defaults.maxConcurrent),
     timeoutMinutes: clampInt(input.timeoutMinutes, 1, 60, defaults.timeoutMinutes),
     claudeThreshold: clampInt(input.claudeThreshold, 0, 100, defaults.claudeThreshold),
+    permissionMode: input.permissionMode === 'inherit' || (AGENT_PERMISSION_MODES as readonly string[]).includes(String(input.permissionMode)) ? input.permissionMode! : defaults.permissionMode,
     targets
   }
 }

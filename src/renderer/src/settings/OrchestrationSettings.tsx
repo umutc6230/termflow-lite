@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { FlaskConical, Network, RefreshCw } from 'lucide-react'
-import type { MemoryAgent, MemoryConnection, OpenRouterModelList, OrchestrationStatus, OrchestrationTarget, OrchestrationTestResult } from '../../../shared/types'
+import { TARGET_DEFAULT_PERMISSION, type AgentPermissionMode, type MemoryAgent, type MemoryConnection, type OpenRouterModelList, type OrchestrationStatus, type OrchestrationTarget, type OrchestrationTestResult } from '../../../shared/types'
 import { contextText, isFree, ModelPicker, priceText, usd } from './ModelPicker'
 import { useSettingsStore } from '../store/settingsStore'
 import { useToastStore } from '../store/toastStore'
@@ -16,6 +16,24 @@ const CONNECTION_LABEL: Record<MemoryConnection['state'], string> = {
 }
 const CONCURRENCY = ['1', '2', '3', '4'].map((value) => ({ value, label: value }))
 const TIMEOUTS = [5, 10, 20, 30, 60].map((m) => ({ value: String(m), label: `${m} minutes` }))
+const PERMISSION_MODES = [
+  { value: 'inherit', label: 'Same as default agent mode' },
+  { value: 'workspace', label: 'Workspace - file edits only' },
+  { value: 'full', label: 'Full access' }
+]
+const MODE_LABEL: Record<AgentPermissionMode, string> = { safe: 'Safe', workspace: 'Workspace', edits: 'Edits', full: 'Full access' }
+
+function targetModeOptions(id: string, globalMode: AgentPermissionMode | 'inherit'): { value: string; label: string }[] {
+  const fallback = TARGET_DEFAULT_PERMISSION[id]
+  const inherited = fallback ? MODE_LABEL[fallback] : globalMode === 'inherit' ? 'default agent mode' : MODE_LABEL[globalMode]
+  return [
+    { value: '', label: `Default (${inherited})` },
+    { value: 'safe', label: 'Safe - blocks delegation' },
+    { value: 'workspace', label: 'Workspace - file edits only' },
+    { value: 'edits', label: 'Edits - file edits only' },
+    { value: 'full', label: 'Full access' }
+  ]
+}
 const THRESHOLDS = [{ value: '0', label: 'Off' }, ...[50, 60, 70, 80, 90].map((p) => ({ value: String(p), label: `${p}%` }))]
 
 function testText(result: OrchestrationTestResult): string {
@@ -47,11 +65,14 @@ export function OrchestrationSettings(): React.JSX.Element {
   const save = (patch: Partial<typeof orchestration>): Promise<void> =>
     update({ orchestration: { ...useSettingsStore.getState().settings.orchestration, ...patch } })
 
-  const saveTarget = (id: string, patch: { enabled?: boolean; model?: string }): Promise<void> => {
+  const saveTarget = (id: string, patch: { enabled?: boolean; model?: string; permissionMode?: AgentPermissionMode }): Promise<void> => {
     const current = useSettingsStore.getState().settings.orchestration
     const target = targets.find((item) => item.id === id)
     const previous = current.targets[id] ?? { enabled: target?.enabled ?? true, model: target?.model ?? '' }
-    return save({ targets: { ...current.targets, [id]: { ...previous, ...patch } } })
+    const next = { ...previous, ...patch }
+    // Bos secim = hedefin varsayilani: anahtar hic yazilmaz.
+    if ('permissionMode' in patch && !patch.permissionMode) delete next.permissionMode
+    return save({ targets: { ...current.targets, [id]: next } })
   }
 
   const loadModels = useCallback(async (id: string, force = false): Promise<void> => {
@@ -121,7 +142,7 @@ export function OrchestrationSettings(): React.JSX.Element {
         Lets a coding agent hand work to another agent or model, for example a free OpenCode model, and then check the
         result. Each task runs headless in its own git worktree on a <code>deleg/</code> branch, starting from the last
         commit; nothing touches your checkout until the coordinating agent applies the commit. Inside that throwaway
-        worktree the worker runs with full permissions.
+        worktree the worker runs with the permission mode chosen below (per agent, or the default).
       </p>
 
       <Field label="Enable orchestration" hint="Starts a local API on 127.0.0.1 for the termflow-agents MCP server">
@@ -135,6 +156,9 @@ export function OrchestrationSettings(): React.JSX.Element {
       </Field>
       <Field label="Time limit per task" hint="The whole process tree is stopped when it runs out">
         <Select value={String(orchestration.timeoutMinutes)} options={TIMEOUTS} onChange={(value) => void save({ timeoutMinutes: Number(value) })} />
+      </Field>
+      <Field label="Delegated task permissions" hint="Headless runs cannot ask for approval: Workspace allows file edits only (Claude, Codex, Gemini, Qwen); OpenCode always uses Full access; other agents need Full access. Safe mode blocks delegation.">
+        <Select value={orchestration.permissionMode} options={PERMISSION_MODES} onChange={(value) => void save({ permissionMode: value as typeof orchestration.permissionMode })} />
       </Field>
       <Field label="Suggest free agents above" hint="When Claude's 5-hour usage passes this, list_agents tells the agent to delegate to free models">
         <Select value={String(orchestration.claudeThreshold)} options={THRESHOLDS} onChange={(value) => void save({ claudeThreshold: Number(value) })} />
@@ -192,6 +216,14 @@ export function OrchestrationSettings(): React.JSX.Element {
                     <RefreshCw size={12} className={refreshing === target.id ? 'memory-spin' : undefined} />
                   </button>
                 )}
+                <select className="settings-input settings-select" aria-label={`${target.label} permissions`} title="Permissions for tasks delegated to this agent"
+                  value={orchestration.targets[target.id]?.permissionMode ?? ''}
+                  onChange={(e) => {
+                    setTests((all) => ({ ...all, [target.id]: undefined }))
+                    void saveTarget(target.id, { permissionMode: (e.target.value || undefined) as AgentPermissionMode | undefined })
+                  }}>
+                  {targetModeOptions(target.id, orchestration.permissionMode).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
                 <button className="settings-btn settings-btn-small" disabled={testing !== null || !target.enabled} onClick={() => void runTest(target)} title="Run a tiny real task in a temporary repository">
                   <FlaskConical size={12} className={testing === target.id ? 'memory-spin' : undefined} /> {testing === target.id ? 'Testing...' : 'Test'}
                 </button>
