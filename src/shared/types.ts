@@ -624,6 +624,8 @@ export interface OrchestrationTargetSettings {
   enabled: boolean
   /** Bos: CLI'in kendi varsayilani (saglayici profilinde profilin modeli). */
   model: string
+  /** Bu hedefe ozel izin modu; yoksa hedefin varsayilani, o da yoksa Orchestration modu. */
+  permissionMode?: AgentPermissionMode
 }
 
 export interface OrchestrationSettings {

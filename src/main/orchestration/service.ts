@@ -158,7 +158,7 @@ export class OrchestrationService {
       git(['-c', 'user.name=TermFlow', '-c', 'user.email=test@termflow.local', 'commit', '-qm', 'init'])
       const result = await runDelegatedTask({
         id: `test${Date.now().toString(36)}`, repoRoot: repo, agent: resolved.agent, model: resolved.model, prompt: TEST_PROMPT,
-        timeoutMs: TEST_TIMEOUT_MS, env: resolved.env, permissionMode: delegationMode(this.deps.getSettings())
+        timeoutMs: TEST_TIMEOUT_MS, env: resolved.env, permissionMode: delegationMode(this.deps.getSettings(), resolved.id)
       }).done
       let content = ''
       try { content = readFileSync(join(result.worktreePath ?? '', TEST_FILE), 'utf8').trim() } catch { /* yazilmadi */ }

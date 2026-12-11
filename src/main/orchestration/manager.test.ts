@@ -4,7 +4,7 @@ import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type AppSettings } from '../../shared/types'
 import type { DelegatedTaskInput, DelegatedTaskResult } from '../agentRunner'
-import { listTargets, resolveTarget, TaskManager, type ResolvedTarget, type TargetContext } from './manager'
+import { delegationMode, listTargets, resolveTarget, TaskManager, type ResolvedTarget, type TargetContext } from './manager'
 
 const REPO = join(tmpdir(), 'repo')
 
@@ -104,7 +104,7 @@ describe('TaskManager', () => {
     const m = manager()
     settings = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'safe' }
     expect(await m.submit({ target: 'cx', prompt: 'x', cwd: REPO })).toMatchObject({ error: expect.stringContaining('Safe') })
-    settings = settingsWith({ permissionMode: 'workspace' })
+    settings = settingsWith({ permissionMode: 'workspace', targets: { oc: { enabled: true, model: '', permissionMode: 'workspace' } } })
     expect(await m.submit({ target: 'oc', prompt: 'x', cwd: REPO })).toMatchObject({ error: expect.stringContaining('Full access') })
     expect(m.list()).toEqual([])
     settings = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'edits' }
@@ -112,6 +112,14 @@ describe('TaskManager', () => {
       await m.submit({ target: 'cx', prompt: 'x', cwd: REPO })
       expect(pending[0].input.permissionMode).toBe('edits')
     }
+  })
+
+  it('runs OpenCode with Full access by default, unless its target overrides it', () => {
+    const base = { ...settingsWith({ permissionMode: 'inherit' }), defaultAgentPermissionMode: 'workspace' as const }
+    expect(delegationMode(base, 'opencode')).toBe('full')
+    expect(delegationMode(base, 'codex')).toBe('workspace')
+    const overridden = { ...base, orchestration: { ...base.orchestration, targets: { opencode: { enabled: true, model: '', permissionMode: 'safe' as const } } } }
+    expect(delegationMode(overridden, 'opencode')).toBe('safe')
   })
 
   it('runs a task with the resolved target, env and timeout, then records the result', async () => {

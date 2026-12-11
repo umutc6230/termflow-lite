@@ -20,11 +20,19 @@ const BUILTIN: readonly [DelegateAgentKind, string][] = DELEGATE_AGENT_KINDS.map
 const MAX_TASKS = 50
 const MAX_PROMPT = 20_000
 const MAX_CHECK = 2_000
-/** Devredilen gorevlerin etkin izin modu: Orchestration ayari, 'inherit' ise uygulamanin varsayilan ajan modu. */
-export const delegationMode = (settings: AppSettings): AgentPermissionMode =>
-  settings.orchestration.permissionMode === 'inherit' || !settings.orchestration.permissionMode
-    ? settings.defaultAgentPermissionMode
-    : settings.orchestration.permissionMode
+/** OpenCode'un dogrulanmis bir "yalniz duzenleme" modu yok; varsayilan hedef kutudan ciktigi gibi calissin diye tam izin. */
+export const TARGET_DEFAULT_PERMISSION: Partial<Record<string, AgentPermissionMode>> = { opencode: 'full' }
+
+/**
+ * Devredilen gorevin etkin izin modu: hedefin kendi ayari, yoksa hedefin varsayilani (`TARGET_DEFAULT_PERMISSION`),
+ * yoksa Orchestration modu ('inherit' ise uygulamanin varsayilan ajan modu).
+ */
+export const delegationMode = (settings: AppSettings, targetId?: string): AgentPermissionMode => {
+  const perTarget = targetId ? settings.orchestration.targets[targetId]?.permissionMode ?? TARGET_DEFAULT_PERMISSION[targetId] : undefined
+  if (perTarget) return perTarget
+  const mode = settings.orchestration.permissionMode
+  return mode === 'inherit' || !mode ? settings.defaultAgentPermissionMode : mode
+}
 
 const FINISHED = new Set(['done', 'failed', 'timeout', 'cancelled'])
 
@@ -145,7 +153,7 @@ export class TaskManager {
     if (!repo) return { error: `Not inside a git repository: ${input.cwd}` }
     const resolved = await this.deps.resolve(String(input.target ?? ''), input.model)
     if ('error' in resolved) return resolved
-    const permissionMode = delegationMode(this.deps.getSettings())
+    const permissionMode = delegationMode(this.deps.getSettings(), resolved.id)
     const perm = delegatePermissionArgs(resolved.agent, permissionMode)
     if ('error' in perm) return perm
     const settings = this.deps.getSettings().orchestration
@@ -246,7 +254,7 @@ export class TaskManager {
       run = this.run({
         id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: task.prompt,
         checkCommand: task.checkCommand, timeoutMs: target.timeoutS * 1000, env: target.env,
-        permissionMode: delegationMode(this.deps.getSettings()),
+        permissionMode: delegationMode(this.deps.getSettings(), target.id),
         // Yol sonucu beklemeden yazilir: uygulama gorev sirasinda kapanirsa Discard yine de silebilsin.
         onWorktree: (worktreePath) => { task.worktreePath = worktreePath; this.changed() }
       })
