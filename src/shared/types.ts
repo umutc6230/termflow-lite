@@ -646,6 +646,9 @@ export interface OrchestrationSettings {
 export const DELEGATE_AGENT_KINDS = ['opencode', 'codex', 'grok', 'claude', 'agy', 'gemini', 'qwen', 'copilot', 'kimi', 'droid'] as const
 export type DelegateAgentKind = (typeof DELEGATE_AGENT_KINDS)[number]
 
+/** Hedefin kendi ayari yoksa kullanilan izin modu. OpenCode'un dogrulanmis "yalniz duzenleme" modu yok; varsayilan hedef kutudan ciktigi gibi calissin diye tam izin. */
+export const TARGET_DEFAULT_PERMISSION: Partial<Record<string, AgentPermissionMode>> = { opencode: 'full' }
+
 /** `opencode` | `provider:<id>` gibi orchestration hedef id'leri (ayarlar ve IPC dogrulamasi). */
 export const ORCHESTRATION_TARGET_ID = new RegExp(`^(${DELEGATE_AGENT_KINDS.join('|')}|provider:[a-zA-Z0-9_-]{1,100})$`)
 

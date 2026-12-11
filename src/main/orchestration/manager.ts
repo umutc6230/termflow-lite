@@ -7,7 +7,7 @@ import { dirname, isAbsolute } from 'path'
 import { agentKindForCommand } from '../../shared/agentEvents'
 import { providerEnv, providerSecret } from '../../shared/profiles'
 import type { GitRepoInfo } from '../../shared/ipc'
-import { DELEGATE_AGENT_KINDS, type AgentPermissionMode, type AppSettings, type DelegateAgentKind, type DelegatedTask, type OrchestrationTarget } from '../../shared/types'
+import { DELEGATE_AGENT_KINDS, TARGET_DEFAULT_PERMISSION, type AgentPermissionMode, type AppSettings, type DelegateAgentKind, type DelegatedTask, type OrchestrationTarget } from '../../shared/types'
 import { delegatePermissionArgs, discardTask, runDelegatedTask, type DelegatedTaskInput, type DelegatedTaskRun } from '../agentRunner'
 import { readRepoInfo } from '../worktree'
 
@@ -20,9 +20,6 @@ const BUILTIN: readonly [DelegateAgentKind, string][] = DELEGATE_AGENT_KINDS.map
 const MAX_TASKS = 50
 const MAX_PROMPT = 20_000
 const MAX_CHECK = 2_000
-/** OpenCode'un dogrulanmis bir "yalniz duzenleme" modu yok; varsayilan hedef kutudan ciktigi gibi calissin diye tam izin. */
-export const TARGET_DEFAULT_PERMISSION: Partial<Record<string, AgentPermissionMode>> = { opencode: 'full' }
-
 /**
  * Devredilen gorevin etkin izin modu: hedefin kendi ayari, yoksa hedefin varsayilani (`TARGET_DEFAULT_PERMISSION`),
  * yoksa Orchestration modu ('inherit' ise uygulamanin varsayilan ajan modu).
