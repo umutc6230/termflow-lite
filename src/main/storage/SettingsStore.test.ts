@@ -51,11 +51,11 @@ describe('SettingsStore', () => {
     writeFileSync(file(), JSON.stringify({}))
     expect(new SettingsStore(file()).get().orchestration).toEqual(DEFAULT_SETTINGS.orchestration)
     writeFileSync(file(), JSON.stringify({ orchestration: {
-      enabled: 'yes', maxConcurrent: 99, timeoutMinutes: -3, claudeThreshold: 'x',
+      enabled: 'yes', maxConcurrent: 99, timeoutMinutes: -3, claudeThreshold: 'x', permissionMode: 'yolo',
       targets: { opencode: { enabled: false, model: ' m ' }, 'provider:deep-seek': { model: 3 }, 'rm -rf': { enabled: true }, grok: null }
     } }))
     expect(new SettingsStore(file()).get().orchestration).toEqual({
-      enabled: false, maxConcurrent: 4, timeoutMinutes: 1, claudeThreshold: 70,
+      enabled: false, maxConcurrent: 4, timeoutMinutes: 1, claudeThreshold: 70, permissionMode: 'inherit',
       targets: { opencode: { enabled: false, model: 'm' }, 'provider:deep-seek': { enabled: true, model: '' } }
     })
   })

@@ -634,6 +634,8 @@ export interface OrchestrationSettings {
   timeoutMinutes: number
   /** Claude 5 saatlik kullanimi bu yuzdeyi gecince list_agents ucretsiz hedefleri onerir; 0 = kapali. */
   claudeThreshold: number
+  /** Devredilen gorevlerin izin modu; 'inherit' = defaultAgentPermissionMode. */
+  permissionMode: AgentPermissionMode | 'inherit'
   /** Anahtar: hedef id ('opencode', 'codex', 'grok', 'claude', 'provider:<id>'). Kaydi olmayan hedef acik sayilir. */
   targets: Record<string, OrchestrationTargetSettings>
 }
@@ -964,7 +966,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remote: { enabled: false, port: 47321, push: { enabled: false, server: 'https://ntfy.sh', topic: '' }, screen: { enabled: false, port: 5900 } },
   voice: { enabled: false, model: 'google/gemini-2.5-flash-lite', holdMs: 400, cleanup: true, language: 'auto', silenceMs: 1500, sendWord: false, terms: [], speak: { enabled: false, model: 'antalia', speed: 1, studioDir: '' } },
   // Dilim 0 olcumunde en hizli gecen ucretsiz model; listede yoksa kullanici secer.
-  orchestration: { enabled: false, maxConcurrent: 2, timeoutMinutes: 10, claudeThreshold: 70, targets: { opencode: { enabled: true, model: 'opencode/deepseek-v4.1-flash-free' } } },
+  orchestration: { enabled: false, maxConcurrent: 2, timeoutMinutes: 10, claudeThreshold: 70, permissionMode: 'inherit', targets: { opencode: { enabled: true, model: 'opencode/deepseek-v4.1-flash-free' } } },
   widgetX: null,
   widgetY: null,
   widgetCollapsed: false,

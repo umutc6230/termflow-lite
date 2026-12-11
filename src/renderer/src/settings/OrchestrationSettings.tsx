@@ -16,6 +16,11 @@ const CONNECTION_LABEL: Record<MemoryConnection['state'], string> = {
 }
 const CONCURRENCY = ['1', '2', '3', '4'].map((value) => ({ value, label: value }))
 const TIMEOUTS = [5, 10, 20, 30, 60].map((m) => ({ value: String(m), label: `${m} minutes` }))
+const PERMISSION_MODES = [
+  { value: 'inherit', label: 'Same as default agent mode' },
+  { value: 'workspace', label: 'Workspace - file edits only' },
+  { value: 'full', label: 'Full access' }
+]
 const THRESHOLDS = [{ value: '0', label: 'Off' }, ...[50, 60, 70, 80, 90].map((p) => ({ value: String(p), label: `${p}%` }))]
 
 function testText(result: OrchestrationTestResult): string {
@@ -135,6 +140,9 @@ export function OrchestrationSettings(): React.JSX.Element {
       </Field>
       <Field label="Time limit per task" hint="The whole process tree is stopped when it runs out">
         <Select value={String(orchestration.timeoutMinutes)} options={TIMEOUTS} onChange={(value) => void save({ timeoutMinutes: Number(value) })} />
+      </Field>
+      <Field label="Delegated task permissions" hint="Headless runs cannot ask for approval: Workspace allows file edits only (Claude, Codex, Gemini, Qwen); other agents need Full access. Safe mode blocks delegation.">
+        <Select value={orchestration.permissionMode} options={PERMISSION_MODES} onChange={(value) => void save({ permissionMode: value as typeof orchestration.permissionMode })} />
       </Field>
       <Field label="Suggest free agents above" hint="When Claude's 5-hour usage passes this, list_agents tells the agent to delegate to free models">
         <Select value={String(orchestration.claudeThreshold)} options={THRESHOLDS} onChange={(value) => void save({ claudeThreshold: Number(value) })} />

@@ -11,7 +11,7 @@ import { discardTask, runDelegatedTask, taskDiff } from '../agentRunner'
 import type { ModelCatalog } from '../memory/models'
 import { cliInvocation } from '../terminal/cli'
 import type { OrchestrationApi } from './apiServer'
-import { listTargets, resolveTarget, TaskManager, type TargetContext } from './manager'
+import { delegationMode, listTargets, resolveTarget, TaskManager, type TargetContext } from './manager'
 import { agentModelCatalog, FALLBACK_MODELS, type RunCli } from './models'
 
 const exec = promisify(execFile)
@@ -158,7 +158,7 @@ export class OrchestrationService {
       git(['-c', 'user.name=TermFlow', '-c', 'user.email=test@termflow.local', 'commit', '-qm', 'init'])
       const result = await runDelegatedTask({
         id: `test${Date.now().toString(36)}`, repoRoot: repo, agent: resolved.agent, model: resolved.model, prompt: TEST_PROMPT,
-        timeoutMs: TEST_TIMEOUT_MS, env: resolved.env
+        timeoutMs: TEST_TIMEOUT_MS, env: resolved.env, permissionMode: delegationMode(this.deps.getSettings())
       }).done
       let content = ''
       try { content = readFileSync(join(result.worktreePath ?? '', TEST_FILE), 'utf8').trim() } catch { /* yazilmadi */ }

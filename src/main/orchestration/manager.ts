@@ -7,8 +7,8 @@ import { dirname, isAbsolute } from 'path'
 import { agentKindForCommand } from '../../shared/agentEvents'
 import { providerEnv, providerSecret } from '../../shared/profiles'
 import type { GitRepoInfo } from '../../shared/ipc'
-import { DELEGATE_AGENT_KINDS, type AppSettings, type DelegateAgentKind, type DelegatedTask, type OrchestrationTarget } from '../../shared/types'
-import { discardTask, runDelegatedTask, type DelegatedTaskInput, type DelegatedTaskRun } from '../agentRunner'
+import { DELEGATE_AGENT_KINDS, type AgentPermissionMode, type AppSettings, type DelegateAgentKind, type DelegatedTask, type OrchestrationTarget } from '../../shared/types'
+import { delegatePermissionArgs, discardTask, runDelegatedTask, type DelegatedTaskInput, type DelegatedTaskRun } from '../agentRunner'
 import { readRepoInfo } from '../worktree'
 
 // Record oldugu icin DELEGATE_AGENT_KINDS'a yeni ajan eklenince etiketi unutmak derlemede hata verir.
@@ -20,6 +20,12 @@ const BUILTIN: readonly [DelegateAgentKind, string][] = DELEGATE_AGENT_KINDS.map
 const MAX_TASKS = 50
 const MAX_PROMPT = 20_000
 const MAX_CHECK = 2_000
+/** Devredilen gorevlerin etkin izin modu: Orchestration ayari, 'inherit' ise uygulamanin varsayilan ajan modu. */
+export const delegationMode = (settings: AppSettings): AgentPermissionMode =>
+  settings.orchestration.permissionMode === 'inherit' || !settings.orchestration.permissionMode
+    ? settings.defaultAgentPermissionMode
+    : settings.orchestration.permissionMode
+
 const FINISHED = new Set(['done', 'failed', 'timeout', 'cancelled'])
 
 export interface TargetContext {
@@ -139,6 +145,9 @@ export class TaskManager {
     if (!repo) return { error: `Not inside a git repository: ${input.cwd}` }
     const resolved = await this.deps.resolve(String(input.target ?? ''), input.model)
     if ('error' in resolved) return resolved
+    const permissionMode = delegationMode(this.deps.getSettings())
+    const perm = delegatePermissionArgs(resolved.agent, permissionMode)
+    if ('error' in perm) return perm
     const settings = this.deps.getSettings().orchestration
     const timeoutS = typeof input.timeoutS === 'number' && Number.isFinite(input.timeoutS)
       ? Math.min(3600, Math.max(30, Math.round(input.timeoutS)))
@@ -237,6 +246,7 @@ export class TaskManager {
       run = this.run({
         id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: task.prompt,
         checkCommand: task.checkCommand, timeoutMs: target.timeoutS * 1000, env: target.env,
+        permissionMode: delegationMode(this.deps.getSettings()),
         // Yol sonucu beklemeden yazilir: uygulama gorev sirasinda kapanirsa Discard yine de silebilsin.
         onWorktree: (worktreePath) => { task.worktreePath = worktreePath; this.changed() }
       })
