@@ -28,7 +28,9 @@ function targetModeOptions(id: string, globalMode: AgentPermissionMode | 'inheri
   const inherited = fallback ? MODE_LABEL[fallback] : globalMode === 'inherit' ? 'default agent mode' : MODE_LABEL[globalMode]
   return [
     { value: '', label: `Default (${inherited})` },
+    { value: 'safe', label: 'Safe - blocks delegation' },
     { value: 'workspace', label: 'Workspace - file edits only' },
+    { value: 'edits', label: 'Edits - file edits only' },
     { value: 'full', label: 'Full access' }
   ]
 }
