@@ -236,9 +236,13 @@ export async function removeWorktree(input: WorktreeRemoveInput): Promise<{ ok: 
   }
   if (input.deleteBranch) {
     const branch = sanitizeBranchName(input.branch ?? '')
-    // A failed branch delete is not fatal: the checkout is already gone and the
-    // branch is still recoverable, so the caller keeps its success path.
-    if (branch) await git(repoRoot, ['branch', '-D', branch]).catch(() => undefined)
+    if (branch) {
+      try {
+        await git(repoRoot, ['branch', '-D', branch])
+      } catch (error) {
+        return { ok: false, error: 'Worktree removed, but branch ' + branch + ' could not be deleted. ' + gitError(error) }
+      }
+    }
   }
   return { ok: true }
 }

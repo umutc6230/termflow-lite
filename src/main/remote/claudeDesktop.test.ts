@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const fake = vi.hoisted(() => ({ run: vi.fn() }))
+vi.mock('fs/promises', () => ({ readdir: async () => [] }))
+vi.mock('../agentSessions', () => ({ listJsonlSessions: async () => [] }))
 vi.mock('util', () => ({ promisify: () => fake.run }))
 import { claudeDesktop, claudeDesktopSet } from './claudeDesktop'
 

@@ -22,7 +22,7 @@ calistirma, kuyruk ve limit gorunurlugu saglar.
 | Dosya | Gorev |
 |---|---|
 | `src/main/agentRunner.ts` | Komut tablosu, worktree'de calistirma, surec agaci oldurme, zaman asimi, iptal, diff + commit, kontrol, `discardTask`, `taskDiff` |
-| `src/main/orchestration/manager.ts` | Hedef listesi/cozme (saglayici env + anahtar), kuyruk (genel sinir + OpenCode tek), kalici kayit (`userData/orchestration/tasks.json`, son 50), `wait` |
+| `src/main/orchestration/manager.ts` | Hedef listesi/cozme (saglayici env + anahtar), kuyruk (genel sinir + OpenCode tek), kalici kayit (`userData/orchestration/tasks.json`, calisma alani veya commit iceren kayitlar korunur), `wait` |
 | `src/main/orchestration/models.ts` | CLI'dan model listesi (`opencode models --verbose`, `grok models`), memory `ModelCatalog` ile 24 saat cache |
 | `src/main/orchestration/service.ts` | Hepsini baglar: hedefler, `list_agents` raporu, esik ipucu, Test, API |
 | `src/main/orchestration/apiServer.ts` | Yerel HTTP API (127.0.0.1, Host + token kontrolu), `endpoint.json` |
@@ -39,6 +39,8 @@ calistirma, kuyruk ve limit gorunurlugu saglar.
   TermFlow ana dala merge ETMEZ.
 - **Session rail grubu yerine Delegated paneli:** headless gorevin PTY'si yok; panel durum, sure, maliyet, dosyalar,
   kontrol ve cikti sonunu gosterir; Open (worktree'de kabuk), Copy apply command, Stop, Discard.
+- **Gecmis:** Worktree veya commit iceren gorevler Discard ile kaldirilana kadar tutulur. Bunlar disinda en yeni 50 bitmis kayit saklanir. Acilista ve yeni gorevde 30 gunu gecmis sonuclardan istem, isteyen, hata, kontrol komutu ve mesaj metinleri temizlenir. Git gecmisi ve dosyalar degismez. Taninan API anahtarlari kayit ve commit basliginda maskelenir. Isteme sir eklemeyin.
+- **Izin:** Gorev beklerken Full secilmesi onceki duzenleme yetkisini genisletmez. Safe veya kapatilan hedef baslamaz. Windows Codex ve OpenCode icin duzenleme modlari kullanilamaz. OpenCode varsayilani Full.
 - **Uzaktan Erisim:** orchestration IPC'leri telefon izin listesinde DEGIL (Test/gorev ajan calistirir).
 - **Model listesi:** CLI'in kendi komutundan; Codex'te liste komutu yok (serbest metin), Claude icin cevrimdisi yedek
   (`haiku/sonnet/opus`), saglayici profilinde profilin modelleri. `structured` alani burada arac cagirma yetenegi.

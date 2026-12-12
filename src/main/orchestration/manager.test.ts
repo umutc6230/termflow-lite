@@ -195,7 +195,7 @@ describe('TaskManager', () => {
     expect(discard).toHaveBeenCalledWith(REPO, { worktreePath: join(dir, 't1'), branch: 'deleg/t1' })
   })
 
-  it('removes the worktree of a record that falls out of the list', async () => {
+  it('preserves unclaimed worktrees across history limits and restarts', async () => {
     const discard = vi.fn(async () => ({ ok: true as const }))
     const m = manager({ discard })
     for (let i = 0; i < 51; i++) {
@@ -203,9 +203,67 @@ describe('TaskManager', () => {
       pending[i].finish()
       await tick()
     }
-    expect(m.list()).toHaveLength(50)
-    expect(m.get('t1')).toBeUndefined()
-    expect(discard).toHaveBeenCalledWith(REPO, { worktreePath: join(dir, 't1'), branch: 'deleg/t1' })
+    expect(m.list()).toHaveLength(51)
+    expect(manager().get('t1')?.commit).toBe('abc')
+    expect(discard).not.toHaveBeenCalled()
+  })
+
+  it('stops queued and future submissions on shutdown', async () => {
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'full' })
+    const m = manager()
+    const input = { target: 'cx', prompt: 'test', cwd: REPO }
+    await m.submit(input)
+    await m.submit(input)
+    m.dispose()
+    await tick()
+    expect(pending).toHaveLength(1)
+    expect(m.get('t2')?.status).toBe('cancelled')
+    expect(await m.submit(input)).toHaveProperty('error')
+  })
+
+  it('never upgrades queued edits and checks disabled targets again', async () => {
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'workspace' })
+    const m = manager({ resolve: async (id) => ({ id, label: id, agent: 'claude', env: {} }) })
+    for (const target of ['a', 'b', 'c']) await m.submit({ target, prompt: 'test', cwd: REPO })
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'full', targets: { b: { enabled: false, model: '' } } })
+    pending[0].finish()
+    await tick()
+    expect(m.get('t2')?.status).toBe('failed')
+    expect(pending).toHaveLength(2)
+    expect(pending[1].input.permissionMode).toBe('workspace')
+  })
+
+  it('blocks queued work after the agent switches to Safe', async () => {
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'full' })
+    const m = manager()
+    await m.submit({ target: 'cx', prompt: 'first', cwd: REPO })
+    await m.submit({ target: 'cx', prompt: 'second', cwd: REPO })
+    settings = settingsWith({ targets: { cx: { enabled: true, model: '', permissionMode: 'safe' } } })
+    pending[0].finish()
+    await tick()
+    expect(pending).toHaveLength(1)
+    expect(m.get('t2')).toMatchObject({ status: 'failed', error: expect.stringContaining('Safe') })
+  })
+
+  it('retains recovery details when explicit cleanup fails', async () => {
+    const m = manager({ discard: async () => ({ ok: false, error: 'branch locked' }) })
+    await m.submit({ target: 'cx', prompt: 'test', cwd: REPO })
+    pending[0].finish()
+    await tick()
+    expect(await m.discard('t1')).toEqual({ ok: false, error: 'branch locked' })
+    expect(manager().get('t1')?.worktreePath).toBe(join(dir, 't1'))
+  })
+
+  it('masks credentials in history without changing the actual invocation', async () => {
+    const m = manager()
+    const key = 'test0123456789abcdefghij'
+    const prompt = 'API_KEY=' + key
+    await m.submit({ target: 'cx', prompt, cwd: REPO, checkCommand: prompt })
+    expect(pending[0].input.prompt).toBe(prompt)
+    pending[0].finish({ outputTail: prompt, lastMessage: prompt, check: { code: 0, timedOut: false, output: prompt } })
+    await tick()
+    expect(readFileSync(join(dir, 'tasks.json'), 'utf8')).not.toContain(key)
+    expect(JSON.stringify(m.list())).not.toContain(key)
   })
 
   it('reports a runner that throws as a failed task', async () => {
@@ -220,6 +278,15 @@ describe('TaskManager', () => {
     expect(JSON.parse(readFileSync(join(dir, 'tasks.json'), 'utf8')).tasks[0].status).toBe('running')
     const reloaded = manager()
     expect(reloaded.get('t1')).toMatchObject({ status: 'failed', error: 'TermFlow closed before the task finished' })
+  })
+
+  it('expires old logs without deleting the recovery reference', async () => {
+    const m = manager({ now: () => 100 })
+    await m.submit({ target: 'cx', prompt: 'private', cwd: REPO })
+    pending[0].finish({ outputTail: 'sensitive output' })
+    await tick()
+    const reopened = manager({ now: () => 31 * 86400000 })
+    expect(reopened.get('t1')).toMatchObject({ prompt: '[Expired]', outputTail: '', commit: 'abc', branch: 'deleg/t1' })
   })
 
   it('ignores a corrupt task file', () => {

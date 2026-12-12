@@ -89,7 +89,7 @@ export function DelegatedPanel(): React.JSX.Element {
                 <span className="ide-session-meta">
                   {task.label}{task.model ? ` · ${task.model}` : ''} · {task.status} · {duration(task)}
                   {task.cost !== undefined ? ` · ${task.cost === 0 ? 'free' : `$${task.cost.toFixed(4)}`}` : ''}
-                  {task.changedFiles.length ? ` · ${task.changedFiles.length} files` : ''}
+                  {task.changedFiles.length ? ` · ${task.changedFiles.length} file${task.changedFiles.length === 1 ? '' : 's'}` : ''}
                 </span>
                 <StatusIcon task={task} />
               </button>

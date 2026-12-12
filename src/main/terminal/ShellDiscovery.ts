@@ -256,6 +256,8 @@ export function warmPathCache(): void {
  * process.env.PATH) and kick off a background refresh when it went stale.
  */
 function freshPath(): string | null {
+  // Keep test shims ahead of locally installed CLIs even after the registry refresh.
+  if (process.env.TERMFLOW_E2E === '1') return null
   if (!pathCache) {
     scheduleRefresh()
     return null

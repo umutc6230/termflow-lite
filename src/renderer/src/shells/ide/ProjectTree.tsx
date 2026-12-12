@@ -484,6 +484,8 @@ function SessionRow({ session, worktree, now, onMenu }: { session: IdeSession; w
   const profileId = useTerminalStore((s) => s.tabs.find((t) => t.id === session.tabId)?.profileId ?? '')
   // Conductor: a session that finished or waits while you were elsewhere stays bold with a dot until opened.
   const unread = useTerminalStore((s) => Boolean(s.tabs.find((t) => t.id === session.tabId)?.attention)) && !session.active
+  const estimated = useTerminalStore((s) => !!session.agent && session.state === 'working' &&
+    !s.tabs.find((tab) => tab.id === session.tabId)?.agentHook)
   const who = session.agent ? AGENT_NAMES[session.agent] ?? session.agent : session.title
   // Conductor: the row names the work (tab title); the state is the icon. Generic titles keep "State - Agent".
   const named = Boolean(session.title && !isGenericTitle(session.title))
@@ -497,7 +499,7 @@ function SessionRow({ session, worktree, now, onMenu }: { session: IdeSession; w
       className={`ide-tree-session ide-session-${session.state}${session.active ? ' ide-tree-active' : ''}${unread ? ' ide-tree-unread' : ''}`}
       onClick={() => { useTerminalStore.getState().setActiveTab(session.tabId); useIdePageStore.getState().close() }}
       onContextMenu={onMenu}
-      title={session.title}
+      title={estimated ? session.title + ' - Activity estimated from terminal output' : session.title}
     >
       <span className="ide-session-line">
         {session.state === 'idle' ? <TabIcon shellId={profileId} /> : <StateIcon state={session.state} />}

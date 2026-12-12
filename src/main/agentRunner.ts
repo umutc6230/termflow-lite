@@ -6,6 +6,7 @@ import { execFile, spawn } from 'child_process'
 import { readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import { promisify } from 'util'
+import { redactApiKeysInAnsi } from '../shared/secretRedaction'
 import { DELEGATE_AGENT_KINDS, type AgentPermissionMode, type DelegateAgentKind } from '../shared/types'
 import { cliInvocation } from './terminal/cli'
 import { createWorktree, removeWorktree } from './worktree'
@@ -246,7 +247,7 @@ async function collectDiff(cwd: string, message: string): Promise<{ diffStat: st
 }
 
 export const commitMessage = (agent: DelegateAgent, prompt: string): string =>
-  `deleg(${agent}): ${prompt.trim().split(/\r?\n/)[0].slice(0, 72) || 'task'}`
+  `deleg(${agent}): ${redactApiKeysInAnsi(prompt).trim().split(/\r?\n/)[0].slice(0, 72) || 'task'}`
 
 /** Gorev commit'inin tam diff'i; cok buyukse kesilir. */
 export async function taskDiff(worktreePath: string, commit: string, limit = 200_000): Promise<string> {
@@ -312,6 +313,7 @@ export function runDelegatedTask(input: DelegatedTaskInput): DelegatedTaskRun {
 
     const diff = await collectDiff(cwd, commitMessage(input.agent, input.prompt)).catch((error: Error) => ({ diffStat: '', changedFiles: [] as string[], commit: undefined, error: error.message }))
     const withDiff = { ...common, diffStat: diff.diffStat, changedFiles: diff.changedFiles, ...(diff.commit ? { commit: diff.commit } : {}) }
+    if (cancelled) return { ...fail('Cancelled', withDiff), status: 'cancelled' }
     if ('error' in diff) return fail(`git diff failed: ${diff.error}`, withDiff)
     if (parsed.error) return fail(parsed.error, withDiff)
     if (exit.code !== 0) return fail(tailLines(stderr, 5) || `Agent exited with code ${exit.code}`, withDiff)
@@ -326,6 +328,8 @@ export function runDelegatedTask(input: DelegatedTaskInput): DelegatedTaskRun {
       const result = await run.done
       checkRun = undefined
       const check = { code: result.code, timedOut: result.timedOut, output: tailLines(output, CHECK_TAIL_LINES) }
+      if (cancelled) return { ...fail('Cancelled', { ...withDiff, check }), status: 'cancelled' }
+      if (result.timedOut) return { ...fail('Check command timed out', { ...withDiff, check }), status: 'timeout' }
       if (result.code !== 0) return fail('Check command failed', { ...withDiff, check })
       return { ...base, ...withDiff, status: 'done', durationMs: Date.now() - started, check }
     }
@@ -362,7 +366,9 @@ export async function finishRemoval(repoRoot: string, path: string, branch: stri
       }
     }
     await git(repoRoot, ['worktree', 'prune'])
-    await git(repoRoot, ['branch', '-D', branch]).catch(() => undefined)
+    if ((await git(repoRoot, ['branch', '--list', branch])).trim()) {
+      await git(repoRoot, ['branch', '-D', branch])
+    }
     return { ok: true }
   } catch (error) {
     return { ok: false, error: (error as Error).message }

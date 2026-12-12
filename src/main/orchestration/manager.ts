@@ -1,6 +1,7 @@
 // Orchestration dilim 2 (docs/agent-ide/orchestration.md): devir hedefleri ve gorev kuyrugu.
-// Gorevler `agentRunner`'la calisir; kayitlar userData/orchestration/tasks.json'da (son 50).
+// Gorevler `agentRunner`'la calisir; kayitlar userData/orchestration/tasks.json'da (worktree kayitlari kullanici silene kadar korunur).
 
+import { redactApiKeysInAnsi } from '../../shared/secretRedaction'
 import { randomBytes } from 'crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, isAbsolute } from 'path'
@@ -18,6 +19,7 @@ const BUILTIN_LABELS: Record<DelegateAgentKind, string> = {
 }
 const BUILTIN: readonly [DelegateAgentKind, string][] = DELEGATE_AGENT_KINDS.map((agent) => [agent, BUILTIN_LABELS[agent]])
 const MAX_TASKS = 50
+const LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000
 const MAX_PROMPT = 20_000
 const MAX_CHECK = 2_000
 /**
@@ -86,7 +88,17 @@ export function resolveTarget(ctx: TargetContext, id: string, modelOverride: str
   return { id, label: target.label, agent: 'claude', model, env }
 }
 
-type QueuedTarget = ResolvedTarget & { timeoutS: number }
+function masked(task: DelegatedTask): DelegatedTask {
+  const clean = { ...task }
+  for (const key of ['prompt', 'requestedBy', 'checkCommand', 'lastMessage', 'outputTail', 'error'] as const) {
+    const value = clean[key]
+    if (typeof value === 'string') clean[key] = redactApiKeysInAnsi(value)
+  }
+  if (task.check) clean.check = { ...task.check, output: redactApiKeysInAnsi(task.check.output) }
+  return clean
+}
+
+type QueuedTarget = ResolvedTarget & { timeoutS: number; permissionMode: AgentPermissionMode; prompt: string; checkCommand?: string }
 
 export interface SubmitInput {
   target: string
@@ -111,6 +123,9 @@ export interface TaskManagerDeps {
 }
 
 export class TaskManager {
+  private pendingSave?: NodeJS.Timeout
+  private closing = false
+  private pumping = false
   private tasks: DelegatedTask[] = []
   private readonly runs = new Map<string, DelegatedTaskRun>()
   private readonly targets = new Map<string, QueuedTarget>()
@@ -128,6 +143,8 @@ export class TaskManager {
     this.now = deps.now ?? Date.now
     this.newId = deps.newId ?? (() => randomBytes(4).toString('hex'))
     this.tasks = this.load()
+    this.trim()
+    if (this.tasks.length) this.save()
   }
 
   list(): DelegatedTask[] {
@@ -140,6 +157,7 @@ export class TaskManager {
   }
 
   async submit(input: SubmitInput): Promise<DelegatedTask | { error: string }> {
+    if (this.closing) return { error: 'TermFlow is closing' }
     const prompt = typeof input.prompt === 'string' ? input.prompt.trim() : ''
     if (!prompt) return { error: 'prompt is empty.' }
     if (prompt.length > MAX_PROMPT) return { error: `prompt is longer than ${MAX_PROMPT} characters.` }
@@ -150,6 +168,7 @@ export class TaskManager {
     if (!repo) return { error: `Not inside a git repository: ${input.cwd}` }
     const resolved = await this.deps.resolve(String(input.target ?? ''), input.model)
     if ('error' in resolved) return resolved
+    if (this.closing) return { error: 'TermFlow is closing' }
     const permissionMode = delegationMode(this.deps.getSettings(), resolved.id)
     const perm = delegatePermissionArgs(resolved.agent, permissionMode)
     if ('error' in perm) return perm
@@ -164,12 +183,13 @@ export class TaskManager {
       ...(checkCommand ? { checkCommand } : {}), status: 'queued', createdAt: this.now(), branch: `deleg/${id}`,
       lastMessage: '', exitCode: null, diffStat: '', changedFiles: [], outputTail: ''
     }
-    this.targets.set(id, { ...resolved, timeoutS })
-    this.tasks.unshift(task)
+    this.targets.set(id, { ...resolved, timeoutS, permissionMode, prompt, checkCommand: checkCommand || undefined })
+    const record = masked(task)
+    this.tasks.unshift(record)
     this.trim()
-    this.changed()
     this.pump()
-    return structuredClone(this.tasks.find((item) => item.id === id)!)
+    if (record.status === 'queued') this.changed(true)
+    return structuredClone(record)
   }
 
   /** Kuyruktaki gorev hemen iptal olur; calisan gorevin sureci (agaciyla) oldurulur. */
@@ -222,14 +242,26 @@ export class TaskManager {
 
   /** Uygulama kapanirken: calisan surecler oldurulur (kayitlar 'failed' olarak kalir). */
   dispose(): void {
+    if (this.closing) return
+    this.closing = true
     for (const run of this.runs.values()) run.cancel()
+    for (const task of this.tasks.filter((item) => item.status === 'queued')) this.cancel(task.id)
+    if (this.pendingSave) this.save()
   }
 
   private pump(): void {
+    if (this.closing || this.pumping) return
+    this.pumping = true
+    try { this.drain() } finally { this.pumping = false }
+  }
+
+  private drain(): void {
     const limit = this.deps.getSettings().orchestration.maxConcurrent
     const running = (): DelegatedTask[] => this.tasks.filter((item) => item.status === 'running')
     // En eski kuyruk gorevi once; OpenCode ayni anda tek (paralel baslatmada hepsi asildi, dilim 0).
     for (const task of this.tasks.filter((item) => item.status === 'queued').reverse()) {
+      if (this.closing) break
+      if (task.status !== 'queued') continue
       const active = running()
       if (active.length >= limit) break
       const target = this.targets.get(task.id)
@@ -243,15 +275,23 @@ export class TaskManager {
   }
 
   private start(task: DelegatedTask, target: QueuedTarget): void {
+    const settings = this.deps.getSettings()
+    const current = delegationMode(settings, target.id)
+    const permissionMode = current === 'full' ? target.permissionMode : current
+    const perm = delegatePermissionArgs(target.agent, permissionMode)
+    if (settings.orchestration.targets[target.id]?.enabled === false || 'error' in perm) {
+      this.finish(task.id, { status: 'failed', error: 'error' in perm ? perm.error : 'Agent disabled while queued' })
+      return
+    }
     task.status = 'running'
     task.startedAt = this.now()
-    this.changed()
+    this.changed(true)
     let run: DelegatedTaskRun
     try {
       run = this.run({
-        id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: task.prompt,
-        checkCommand: task.checkCommand, timeoutMs: target.timeoutS * 1000, env: target.env,
-        permissionMode: delegationMode(this.deps.getSettings(), target.id),
+        id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: target.prompt,
+        checkCommand: target.checkCommand, timeoutMs: target.timeoutS * 1000, env: target.env,
+        permissionMode,
         // Yol sonucu beklemeden yazilir: uygulama gorev sirasinda kapanirsa Discard yine de silebilsin.
         onWorktree: (worktreePath) => { task.worktreePath = worktreePath; this.changed() }
       })
@@ -273,35 +313,45 @@ export class TaskManager {
     const task = this.tasks.find((item) => item.id === id)
     this.runs.delete(id)
     this.targets.delete(id)
-    if (task) Object.assign(task, patch, { finishedAt: this.now() })
+    if (task) Object.assign(task, masked({ ...task, ...patch, finishedAt: this.now() }))
     this.changed()
     for (const done of this.waiters.get(id) ?? []) done()
     this.waiters.delete(id)
     this.pump()
   }
 
-  /** Bitmis en eski kayitlar dusurulur; calisan/kuyruktaki asla. */
+  // History limits must never remove a checkout, branch or its recovery record.
   private trim(): void {
-    while (this.tasks.length > MAX_TASKS) {
-      const index = this.tasks.map((item) => FINISHED.has(item.status)).lastIndexOf(true)
-      if (index < 0) break
-      const [dropped] = this.tasks.splice(index, 1)
-      // Kayit listeden dusuyorsa Discard'i cagiracak kimse kalmaz: worktree'yi simdi sil.
-      if (dropped?.worktreePath) {
-        void this.discardImpl(dropped.repoRoot, { worktreePath: dropped.worktreePath, branch: dropped.branch }).catch(() => undefined)
-      }
+    const cutoff = this.now() - LOG_RETENTION_MS
+    for (const task of this.tasks) {
+      if (!FINISHED.has(task.status) || (task.finishedAt ?? task.createdAt) >= cutoff) continue
+      task.prompt = '[Expired]'
+      task.outputTail = ''
+      task.lastMessage = ''
+      delete task.requestedBy
+      delete task.checkCommand
+      delete task.error
+      if (task.check) task.check.output = ''
     }
+    let remaining = MAX_TASKS
+    this.tasks = this.tasks.filter((task) =>
+      !!task.worktreePath || !!task.commit || !FINISHED.has(task.status) || remaining-- > 0)
   }
 
-  private changed(): void {
-    this.save()
+  private changed(transient = false): void {
+    // Batch queue churn. A checkout path, result or explicit discard always flushes immediately.
+    if (transient) {
+      this.pendingSave ??= setTimeout(() => this.save(), 50)
+    } else {
+      this.save()
+    }
     this.deps.onChange?.(this.list())
   }
 
   private load(): DelegatedTask[] {
     try {
       const parsed = JSON.parse(readFileSync(this.deps.file, 'utf8')) as { tasks?: DelegatedTask[] }
-      const tasks = Array.isArray(parsed.tasks) ? parsed.tasks.filter((task) => task && typeof task.id === 'string').slice(0, MAX_TASKS) : []
+      const tasks = Array.isArray(parsed.tasks) ? parsed.tasks.filter((task) => task && typeof task.id === 'string').map(masked) : []
       // Onceki oturumda yarim kalanlarin sureci yok; worktree durur, Discard ile silinebilir.
       for (const task of tasks) {
         if (!FINISHED.has(task.status)) Object.assign(task, { status: 'failed', error: 'TermFlow closed before the task finished' })
@@ -313,6 +363,8 @@ export class TaskManager {
   }
 
   private save(): void {
+    clearTimeout(this.pendingSave)
+    this.pendingSave = undefined
     try {
       mkdirSync(dirname(this.deps.file), { recursive: true })
       const temp = `${this.deps.file}.tmp`

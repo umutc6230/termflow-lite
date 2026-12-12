@@ -23,14 +23,16 @@ const PERMISSION_MODES = [
 ]
 const MODE_LABEL: Record<AgentPermissionMode, string> = { safe: 'Safe', workspace: 'Workspace', edits: 'Edits', full: 'Full access' }
 
-function targetModeOptions(id: string, globalMode: AgentPermissionMode | 'inherit'): { value: string; label: string }[] {
+function targetModeOptions(id: string, agent: string, globalMode: AgentPermissionMode): { value: string; label: string; disabled?: boolean }[] {
+  const canEdit = ['claude', 'gemini', 'qwen'].includes(agent) ||
+    (agent === 'codex' && window.termflow.system.platform !== 'win32')
   const fallback = TARGET_DEFAULT_PERMISSION[id]
-  const inherited = fallback ? MODE_LABEL[fallback] : globalMode === 'inherit' ? 'default agent mode' : MODE_LABEL[globalMode]
+  const inherited = MODE_LABEL[fallback ?? globalMode]
   return [
     { value: '', label: `Default (${inherited})` },
     { value: 'safe', label: 'Safe - blocks delegation' },
-    { value: 'workspace', label: 'Workspace - file edits only' },
-    { value: 'edits', label: 'Edits - file edits only' },
+    { value: 'workspace', label: canEdit ? 'Workspace - file edits only' : 'Workspace unavailable', disabled: !canEdit },
+    { value: 'edits', label: canEdit ? 'Edits - file edits only' : 'Edits unavailable', disabled: !canEdit },
     { value: 'full', label: 'Full access' }
   ]
 }
@@ -51,6 +53,7 @@ function targetState(target: OrchestrationTarget): string {
 /** Ajanlarin baska ajanlara is devretmesi (docs/agent-ide/orchestration.md). Yalniz Agent IDE yerlesiminde gorunur. */
 export function OrchestrationSettings(): React.JSX.Element {
   const orchestration = useSettingsStore((s) => s.settings.orchestration)
+  const defaultMode = useSettingsStore((s) => s.settings.defaultAgentPermissionMode)
   const update = useSettingsStore((s) => s.update)
   const toast = useToastStore((s) => s.show)
   const [status, setStatus] = useState<OrchestrationStatus | null>(null)
@@ -157,7 +160,7 @@ export function OrchestrationSettings(): React.JSX.Element {
       <Field label="Time limit per task" hint="The whole process tree is stopped when it runs out">
         <Select value={String(orchestration.timeoutMinutes)} options={TIMEOUTS} onChange={(value) => void save({ timeoutMinutes: Number(value) })} />
       </Field>
-      <Field label="Delegated task permissions" hint="Headless runs cannot ask for approval: Workspace allows file edits only (Claude, Codex, Gemini, Qwen); OpenCode always uses Full access; other agents need Full access. Safe mode blocks delegation.">
+      <Field label="Delegated task permissions" hint="Safe blocks delegation for the selected agent. OpenCode defaults to Full access. Agents without an editing mode require Full access to run.">
         <Select value={orchestration.permissionMode} options={PERMISSION_MODES} onChange={(value) => void save({ permissionMode: value as typeof orchestration.permissionMode })} />
       </Field>
       <Field label="Suggest free agents above" hint="When Claude's 5-hour usage passes this, list_agents tells the agent to delegate to free models">
@@ -184,6 +187,10 @@ export function OrchestrationSettings(): React.JSX.Element {
       {targets.map((target) => {
         const list = models[target.id]
         const selected = list?.models.find((item) => item.id === target.model)
+        const mode = orchestration.permissionMode === 'inherit' ? defaultMode : orchestration.permissionMode
+        const options = targetModeOptions(target.id, target.agent, mode)
+        const effective = orchestration.targets[target.id]?.permissionMode ?? TARGET_DEFAULT_PERMISSION[target.id] ?? mode
+        const blocked = effective === 'safe' || options.some((o) => o.value === effective && o.disabled)
         const test = tests[target.id]
         const usable = target.installed && target.hasCredential !== false
         return (
@@ -222,12 +229,17 @@ export function OrchestrationSettings(): React.JSX.Element {
                     setTests((all) => ({ ...all, [target.id]: undefined }))
                     void saveTarget(target.id, { permissionMode: (e.target.value || undefined) as AgentPermissionMode | undefined })
                   }}>
-                  {targetModeOptions(target.id, orchestration.permissionMode).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
                 </select>
-                <button className="settings-btn settings-btn-small" disabled={testing !== null || !target.enabled} onClick={() => void runTest(target)} title="Run a tiny real task in a temporary repository">
+                <button className="settings-btn settings-btn-small" disabled={blocked || testing !== null || !target.enabled} onClick={() => void runTest(target)} title="Run a tiny real task in a temporary repository">
                   <FlaskConical size={12} className={testing === target.id ? 'memory-spin' : undefined} /> {testing === target.id ? 'Testing...' : 'Test'}
                 </button>
               </div>
+            )}
+            {usable && target.enabled && blocked && (
+              <p className="settings-note memory-model-info">{effective === 'safe'
+                ? 'Safe mode blocks delegation.'
+                : 'This CLI requires Full access for delegated tasks on this system.'}</p>
             )}
             {usable && (selected || list?.error || test) && (
               <p className="settings-note memory-model-info">

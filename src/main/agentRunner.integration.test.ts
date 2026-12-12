@@ -1,6 +1,6 @@
 // Integration: gercek git + sahte ajan surecleri (node -e). Ajan CLI'i cagrilmaz, ag yok.
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
@@ -125,6 +125,25 @@ describeGit('runDelegatedTask', { timeout: 30_000 }, () => {
     expect(alive(grandchild)).toBe(false)
     await discardTask(repo, result)
   }, 20_000)
+
+  it('preserves cancellation during verification', async () => {
+    let cwd = ''
+    const run = runDelegatedTask({
+      permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'test',
+      invocation: fakeAgent("require('fs').writeFileSync('result.txt','ok')"),
+      onWorktree: (path) => { cwd = path },
+      checkCommand: `node -e "require('fs').writeFileSync('checking','1');setTimeout(()=>{},20000)"`
+    })
+    try {
+      await vi.waitFor(() => expect(cwd && existsSync(join(cwd, 'checking'))).toBe(true), { timeout: 15000 })
+    } finally {
+      run.cancel()
+    }
+    const result = await run.done
+    expect(result.status).toBe('cancelled')
+    expect(result.commit).toBeTruthy()
+    await discardTask(repo, result)
+  })
 
   it('cancels a running task', async () => {
     const run = runDelegatedTask({ permissionMode: 'full', id: id(), repoRoot: repo, agent: 'opencode', prompt: 'p', invocation: fakeAgent('setInterval(()=>{},1000)') })

@@ -13,7 +13,7 @@ import { useIdePageStore } from './idePageStore'
  * Sablon DEVRE DISI eklenir ve duzenleyici acilir: kullanici gozden gecirmeden hicbir ajan zamanli calismaz.
  */
 const TEMPLATES: { name: string; detail: string; prompt: string; schedule: CommandSchedule }[] = [
-  { name: 'Weekday repo audit', detail: 'Every day at 09:00', schedule: { kind: 'daily', time: '09:00' }, prompt: 'Audit this repository: list failing tests, outdated dependencies and TODOs that block a release. Do not change files.' },
+  { name: 'Daily repo audit', detail: 'Every day at 09:00', schedule: { kind: 'daily', time: '09:00' }, prompt: 'Audit this repository: list failing tests, outdated dependencies and TODOs that block a release. Do not change files.' },
   { name: 'Release readiness', detail: 'Fridays at 16:00', schedule: { kind: 'weekly', time: '16:00', weekday: 5 }, prompt: 'Check if the main branch is ready to release: build, tests, changelog and open blockers. Report only.' },
   { name: 'Daily change review', detail: 'Every day at 18:00', schedule: { kind: 'daily', time: '18:00' }, prompt: 'Review the commits merged today and point out risky changes or missing tests. Do not change files.' },
   { name: 'Hourly queue check', detail: 'Every 60 minutes', schedule: { kind: 'interval', minutes: 60 }, prompt: 'Look at open pull requests and issues waiting on me and summarise what needs attention.' }
