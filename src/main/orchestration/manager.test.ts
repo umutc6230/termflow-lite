@@ -1,3 +1,4 @@
+import { defaults, overlap, usage } from '../../shared/desk'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -287,6 +288,80 @@ describe('TaskManager', () => {
     await tick()
     const reopened = manager({ now: () => 31 * 86400000 })
     expect(reopened.get('t1')).toMatchObject({ prompt: '[Expired]', outputTail: '', commit: 'abc', branch: 'deleg/t1' })
+  })
+
+  it('runs a dependent task on the successful parent commit only', async () => {
+    const m = manager()
+    const input = { cwd: REPO, target: 'cx', prompt: 'change' }
+    await m.submit(input)
+    await m.submit({ ...input, after: 't1' })
+    expect(pending).toHaveLength(1)
+    pending[0].finish()
+    await tick()
+    expect(pending[1].input.baseRef).toBe('abc')
+    await m.submit({ ...input, after: 't2' })
+    pending[1].finish({ status: 'failed' })
+    await tick()
+    expect(m.get('t3')?.status).toBe('failed')
+    expect(pending).toHaveLength(2)
+  })
+
+  it('blocks queued and future tasks when costs reach the saved limit even after discard', async () => {
+    settings = settingsWith({ maxConcurrent: 1, permissionMode: 'full' })
+    const m = manager()
+    await m.desk({ kind: 'plan', cwd: REPO, plan: { ...defaults, daily: 1, minutes: 1 } })
+    const input = { cwd: REPO, target: 'cx', prompt: 'change' }
+    await m.submit(input)
+    await m.submit(input)
+    expect(pending[0].input.timeoutMs).toBeLessThanOrEqual(60000)
+    pending[0].finish({ cost: 1 })
+    await tick()
+    expect(m.get('t2')?.error).toContain('Daily cost')
+    await m.discard('t1')
+    expect(await manager().submit(input)).toMatchObject({ error: 'Daily cost limit reached' })
+  })
+
+  it('hands off quota failures only once when a backup was explicitly saved', async () => {
+    settings = settingsWith({ enabled: true, permissionMode: 'full' })
+    const m = manager()
+    await m.desk({ kind: 'plan', cwd: REPO, plan: { ...defaults, backup: 'oc' } })
+    await m.submit({ cwd: REPO, target: 'cx', prompt: 'change', base: 'abc' })
+    pending[0].finish({ status: 'failed', error: 'Quota exceeded' })
+    await tick()
+    expect(pending[1].input).toMatchObject({ agent: 'opencode', prompt: 'change', baseRef: 'abc' })
+    expect(m.get('t2')?.from).toBe('t1')
+    pending[1].finish({ status: 'failed', error: 'Quota exceeded' })
+    await tick()
+    expect(pending).toHaveLength(2)
+  })
+
+  it('pauses repeated failures until reset and highlights shared files', async () => {
+    const m = manager()
+    const input = { cwd: REPO, target: 'cx', prompt: 'change' }
+    for (let i=0; i<3; i++) {
+      await m.submit(input)
+      pending[i].finish({ status: 'failed', error: 'Same failure' })
+      await tick()
+    }
+    expect(await m.submit(input)).toMatchObject({ error: expect.stringContaining('Three identical') })
+    expect(overlap(m.get('t1')!,m.get('t2')!)).toEqual(['a.txt'])
+    await m.desk({ kind: 'reset', target: 'cx', cwd: REPO })
+    expect(await m.submit(input)).toHaveProperty('id')
+  })
+
+  it('selects a single winner and preserves both results', async () => {
+    const m = manager()
+    for (const target of ['cx','oc']) {
+      await m.submit({ cwd: REPO, target, prompt: 'test', group: 'same', base: 'abcd', checkCommand: 'npm test' })
+      pending.at(-1)!.finish()
+      await tick()
+    }
+    for (const id of ['t1','t2']) await m.desk({ kind:'mark', id, mark:'accepted' })
+    expect(m.get('t1')?.mark).toBe('open')
+    expect(m.get('t2')?.mark).toBe('accepted')
+    expect(pending.every(p => p.input.baseRef === 'abcd' && p.input.checkCommand === 'npm test')).toBe(true)
+    const summary = usage((await m.desk({kind:'plan',cwd:REPO})).charges!,Date.now())
+    expect(summary.unknown).toBe(2)
   })
 
   it('ignores a corrupt task file', () => {

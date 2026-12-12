@@ -131,6 +131,7 @@ interface TerminalState {
   moveTab(id: string, toIndex: number): void
   setTabCwd(id: string, cwd: string): void
   setTabWorkingDirectory(id: string, cwd: string): void
+  openProject(root: string, shell: string, count: 1 | 2 | 4): void
   splitActive(direction: 'vertical' | 'horizontal'): void
   /** Var olan sekmeyi aktif panenin yanina split olarak getirir (jump palette Shift+Enter). */
   openBeside(id: string): void
@@ -189,6 +190,7 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
       cwd: tab.worktree?.path ?? (overrideCwd ? startupCwd : startupCwd || tab.cwd),
       launchCwd: tab.worktree?.path ?? (overrideCwd ? startupCwd : startupCwd || tab.cwd),
       permissionMode: tab.permissionMode ?? useSettingsStore.getState().settings.defaultAgentPermissionMode,
+      previousExit: tab.previousExit,
       model: tab.model,
       resumeSession: tab.resumeSession,
       interrupted: tab.resumeSession ? tab.interrupted : undefined,
@@ -427,6 +429,14 @@ export const useTerminalStore = create<TerminalState>()((set, get) => ({
 
   setTabWorkingDirectory(id, cwd) {
     set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, cwd, launchCwd: cwd } : t)) }))
+  },
+
+  openProject(root, shell, count) {
+    const tabs = Array.from({ length: count }, () => makeTab(shell, root))
+    const ids = tabs.map(tab => tab.id)
+    set(s => ({ tabs: [...s.tabs, ...tabs], activeTabId: ids[0], workspaceCwd: root,
+      paneTree: count > 1 ? buildTiledPane(ids, 'vertical') : null,
+      splitTabIds: count > 1 ? ids : null, splitDirection: count > 1 ? 'vertical' : null, splitRatio: 0.5 }))
   },
 
   splitActive(direction) {

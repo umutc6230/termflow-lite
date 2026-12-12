@@ -180,6 +180,7 @@ export function parseAgentOutput(agent: DelegateAgent, stdout: string, codexLast
 export type TaskStatus = 'done' | 'failed' | 'timeout' | 'cancelled'
 
 export interface DelegatedTaskInput {
+  baseRef?: string
   id: string
   repoRoot: string
   agent: DelegateAgent
@@ -269,7 +270,7 @@ export function runDelegatedTask(input: DelegatedTaskInput): DelegatedTaskRun {
   const done = (async (): Promise<DelegatedTaskResult> => {
     const perm = delegatePermissionArgs(input.agent, input.permissionMode)
     if ('error' in perm) return fail(perm.error)
-    const created = await createWorktree({ repoRoot: input.repoRoot, branch })
+    const created = await createWorktree({ repoRoot: input.repoRoot, branch, baseRef: input.baseRef })
     if (!created.ok) return fail(created.error)
     const cwd = created.worktree.path
     input.onWorktree?.(cwd)

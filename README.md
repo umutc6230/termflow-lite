@@ -51,6 +51,16 @@ Switch seamlessly between **Agent IDE** and **Lite** layouts anytime with `Ctrl+
 
 ---
 
+### Task center
+
+In Agent IDE, enable **Settings > Orchestration**, then open **Delegated > Task center**. Pick a Git project and select **New task**. Choose up to three agents, optionally enter a trusted verification command, and review their results side by side. Each run uses its own checkout of the same commit. Uncommitted edits stay in the original working tree. Verification commands run in a local shell.
+
+- **Inbox** keeps results until you archive or discard them. Accept marks your choice. Copy apply copies a Git command for manual review. A follow-up starts from its successful parent's commit.
+- **Conflicts** checks shared paths and compares changed text ranges for completed tasks with a common base. **Timeline** lists task commits. **Cleanup** measures individual worktrees before explicit deletion.
+- **Project** stores defaults and limits locally. Only reported costs count. Limits apply to delegated tasks, not interactive terminals or provider bills. Concurrent runs can exceed a limit. The optional backup agent retries once on a recognized quota error using the original request and check in a fresh checkout. Review who receives the prompt before enabling this.
+- **Health** lists installed agents, credential availability where known, and permission restrictions. A live test may use provider credits. **Alerts** shows failed tasks, overlapping edits and budget warnings. Three identical failures pause that agent for the project until reset.
+- **Settings > Terminal > View previous session** is available in both editions. Session restore must be enabled. Output previews require saved terminal output, and exit codes depend on shell integration.
+
 ## Screenshots
 
 <table>

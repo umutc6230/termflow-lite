@@ -60,6 +60,11 @@ export function registerOrchestrationIpc({ service, endpointFile, launch, getWin
     }
   }
 
+  ipcMain.handle(IPC.ORCH_DESK, async (event, action: import('../../shared/desk').DeskAction) => {
+    if (!service || event.sender !== getWindow?.()?.webContents) return { error: 'Agent IDE window required' }
+    try { return await service.manager.desk(action) }
+    catch (error) { return { error: error instanceof Error ? error.message : String(error) } }
+  })
   ipcMain.handle(IPC.ORCH_STATUS, (): OrchestrationStatus => status)
   ipcMain.handle(IPC.ORCH_TARGETS, async () => service ? service.targets() : [])
   ipcMain.handle(IPC.ORCH_TASKS, () => service ? service.manager.list() : [])

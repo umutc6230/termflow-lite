@@ -173,6 +173,10 @@ export function TerminalSettings(): React.JSX.Element {
         >
           <Toggle checked={settings.confirmBeforeClose} onChange={(v) => void update({ confirmBeforeClose: v })} label="Confirm before close" />
         </Field>
+        <button className="settings-btn" onClick={() => {
+          useSettingsStore.getState().closeSettings()
+          window.dispatchEvent(new Event('termflow:recovery'))
+        }}>View previous session</button>
         <Field
           label="Restore Session on Startup"
           hint="Open tabs and the split layout are restored on relaunch; processes are restarted."

@@ -2,6 +2,9 @@
 // Gorevler `agentRunner`'la calisir; kayitlar userData/orchestration/tasks.json'da (worktree kayitlari kullanici silene kadar korunur).
 
 import { redactApiKeysInAnsi } from '../../shared/secretRedaction'
+import { overlap, sharedLines, exhausted, repeated, isQuota, usage, type DeskAction, type DeskResult } from '../../shared/desk'
+import { Ledger, changes, diskBytes, gitRead } from './desk'
+import { taskDiff } from '../agentRunner'
 import { randomBytes } from 'crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'fs'
 import { dirname, isAbsolute } from 'path'
@@ -101,6 +104,11 @@ function masked(task: DelegatedTask): DelegatedTask {
 type QueuedTarget = ResolvedTarget & { timeoutS: number; permissionMode: AgentPermissionMode; prompt: string; checkCommand?: string }
 
 export interface SubmitInput {
+  group?: string
+  base?: string
+  after?: string
+  from?: string
+  ceiling?: AgentPermissionMode
   target: string
   model?: string
   prompt: string
@@ -123,6 +131,7 @@ export interface TaskManagerDeps {
 }
 
 export class TaskManager {
+  private readonly ledger: Ledger
   private pendingSave?: NodeJS.Timeout
   private closing = false
   private pumping = false
@@ -142,9 +151,106 @@ export class TaskManager {
     this.discardImpl = deps.discard ?? discardTask
     this.now = deps.now ?? Date.now
     this.newId = deps.newId ?? (() => randomBytes(4).toString('hex'))
+    this.ledger = new Ledger(deps.file)
     this.tasks = this.load()
+    for (const t of [...this.tasks].reverse()) this.ledger.record(t)
     this.trim()
     if (this.tasks.length) this.save()
+  }
+
+  private blocked(root: string, target: string): string {
+    const { plan, charges, reset } = this.ledger.account(root)
+    if (this.ledger.failed) return 'Project limits unavailable. Check project-limits.json and restart.'
+    if (repeated(this.tasks.filter(t => (t.finishedAt ?? 0) > (reset?.[target] ?? 0)), root, target)) return 'Three identical failures. Reset the agent in Health after fixing the cause.'
+    return exhausted(plan, charges, this.now()) || (this.allowedMs(root, 1) <= 0 ? 'Daily time limit reached' : '')
+  }
+
+  private allowedMs(root: string, requested: number): number {
+    const { plan, charges } = this.ledger.account(root)
+    if (!plan.minutes) return requested
+    const now = this.now()
+    const running = this.tasks.reduce((sum, t) => t.repoRoot === root && t.status === 'running' && t.startedAt ? sum + now - t.startedAt : sum, 0)
+    return Math.min(requested, plan.minutes * 60000 - usage(charges, now).ms - running)
+  }
+
+  async desk(action: DeskAction): Promise<DeskResult> {
+    if (action.kind === 'lines') {
+      const a = this.tasks.find(t => t.id === action.left)
+      const b = this.tasks.find(t => t.id === action.right)
+      if (!a?.commit || !b?.commit || a.repoRoot !== b.repoRoot ||
+          ![a.commit,b.commit].every(id => /^[a-f0-9]{40,64}$/.test(id))) return { error: 'Two completed changes required' }
+      const parents = await Promise.all([a.commit,b.commit].map(id => gitRead(a.repoRoot, ['rev-parse',id+'^'])))
+      if (parents[0] !== parents[1]) return { error: 'Different base commits. Review both diffs manually.' }
+      const files = overlap(a,b)
+      if (files.length > 100) return { error: 'More than 100 shared files. Review both diffs manually.' }
+      const lines: string[] = []
+      for (const file of files) {
+        const [left,right] = await Promise.all([a.commit,b.commit].map(id =>
+          gitRead(a.repoRoot, ['--literal-pathspecs','diff','--no-ext-diff','--no-textconv','--unified=0',id+'^',id,'--',file])))
+        lines.push(...sharedLines(file,left,right))
+      }
+      return { lines }
+    }
+    if (action.kind === 'live') {
+      const files: Record<string, string[]> = {}
+      await Promise.all(this.tasks.filter(t => t.status === 'running' && t.worktreePath && action.ids.includes(t.id))
+        .map(async t => { files[t.id] = await changes(t.worktreePath!).catch(() => []) }))
+      return { files }
+    }
+    if (action.kind === 'inspect' || action.kind === 'mark') {
+      const task = this.tasks.find(t => t.id === action.id)
+      if (!task) return { error: 'Task no longer exists' }
+      if (action.kind === 'inspect') {
+        if (action.size && task.worktreePath) return { bytes: await diskBytes(task.worktreePath),
+          files: { [task.id]: await changes(task.worktreePath) } }
+        if (!task.commit || !/^[a-f0-9]{40,64}$/.test(task.commit)) return { error: 'No commit to inspect' }
+        return { diff: redactApiKeysInAnsi(await taskDiff(task.repoRoot, task.commit)) }
+      }
+      if (!FINISHED.has(task.status) || !['accepted','archived','open'].includes(action.mark)) return { error: 'Finish the task first' }
+      if (action.mark === 'accepted' && task.status !== 'done') return { error: 'Only successful tasks can be accepted' }
+      if (task.group && action.mark === 'accepted') {
+        for (const t of this.tasks) if (t.group === task.group && t.mark === 'accepted') t.mark = 'open'
+      }
+      task.mark = action.mark
+      this.changed()
+      return {}
+    }
+    if (typeof action.cwd !== 'string' || !isAbsolute(action.cwd)) return { error: 'Select a Git project' }
+    const repo = await this.repoInfo(action.cwd)
+    if (!repo) return { error: 'Select a Git project with a commit' }
+    const root = repo.root
+    const account = this.ledger.account(root)
+    if (action.kind === 'reset') {
+      account.reset = { ...account.reset, [action.target]: this.now() }
+      this.ledger.save()
+      return { root }
+    }
+    if (action.kind === 'plan') {
+      if (action.plan) {
+        const { target, model, shell, panes, daily, monthly, minutes, backup } = action.plan
+        if (![target, model, shell, backup].every(v => typeof v === 'string' && v.length <= 256) ||
+            ![1,2,4].includes(panes) || ![daily, monthly, minutes].every(v => Number.isFinite(v) && v >= 0 && v <= 1e6)) return { error: 'Invalid project limits or profile' }
+        account.plan = { target, model, shell, panes, daily, monthly, minutes, backup }
+        this.ledger.save()
+      }
+      const paused = [...new Set(this.tasks.filter(t => t.repoRoot === root).map(t => t.target))]
+        .filter(id => this.blocked(root, id).startsWith('Three identical'))
+      return { root, ...account, paused }
+    }
+    if (action.kind !== 'launch' || !this.deps.getSettings().orchestration.enabled) return { error: 'Enable orchestration in Settings' }
+    const targets = [...new Set(action.targets)]
+    if (!targets.length || targets.length > 3) return { error: 'Select one to three agents' }
+    const base = (await gitRead(root, ['rev-parse', '--verify', 'HEAD'])).trim()
+    const group = targets.length > 1 ? randomBytes(8).toString('hex') : undefined
+    const ids: string[] = []
+    const errors: string[] = []
+    for (const target of targets) {
+      const result = await this.submit({ cwd: root, target, model: target === targets[0] ? action.model : undefined,
+        prompt: action.prompt, checkCommand: action.check, after: action.after, base, group, requestedBy: 'Agent IDE' })
+      if ('error' in result) errors.push(target + ': ' + result.error)
+      else ids.push(result.id)
+    }
+    return { root, ids, error: errors.join(' · ') || undefined }
   }
 
   list(): DelegatedTask[] {
@@ -169,7 +275,12 @@ export class TaskManager {
     const resolved = await this.deps.resolve(String(input.target ?? ''), input.model)
     if ('error' in resolved) return resolved
     if (this.closing) return { error: 'TermFlow is closing' }
-    const permissionMode = delegationMode(this.deps.getSettings(), resolved.id)
+    const blocked = this.blocked(repo.root, resolved.id)
+    if (blocked) return { error: blocked }
+    const parent = input.after ? this.tasks.find(t => t.id === input.after && t.repoRoot === repo.root) : undefined
+    if (input.after && (!parent || (FINISHED.has(parent.status) && parent.status !== 'done'))) return { error: 'Choose a successful or active dependency in this project' }
+    const granted = delegationMode(this.deps.getSettings(), resolved.id)
+    const permissionMode = granted === 'full' && input.ceiling ? input.ceiling : granted
     const perm = delegatePermissionArgs(resolved.agent, permissionMode)
     if ('error' in perm) return perm
     const settings = this.deps.getSettings().orchestration
@@ -178,6 +289,8 @@ export class TaskManager {
       : settings.timeoutMinutes * 60
     const id = this.newId()
     const task: DelegatedTask = {
+      mode: permissionMode, ...(input.group && { group: input.group }), ...(input.after && { after: input.after }),
+      ...(input.from && { from: input.from }), ...(input.base && { base: input.base }),
       id, target: resolved.id, label: resolved.label, ...(resolved.model ? { model: resolved.model } : {}),
       prompt, repoRoot: repo.root, ...(input.requestedBy ? { requestedBy: String(input.requestedBy).slice(0, 100) } : {}),
       ...(checkCommand ? { checkCommand } : {}), status: 'queued', createdAt: this.now(), branch: `deleg/${id}`,
@@ -208,6 +321,7 @@ export class TaskManager {
   async discard(id: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const task = this.tasks.find((item) => item.id === id)
     if (!task) return { ok: false, error: `Unknown task "${id}".` }
+    if (this.tasks.some(t => t.after === id && (!FINISHED.has(t.status) || t.commit))) return { ok: false, error: 'Remove dependent tasks first to preserve the commit chain' }
     if (!FINISHED.has(task.status)) {
       this.cancel(id)
       await this.wait(id, 15_000)
@@ -269,6 +383,20 @@ export class TaskManager {
         this.finish(task.id, { status: 'failed', error: 'Task target was lost' })
         continue
       }
+      if (task.after) {
+        const parent = this.tasks.find(t => t.id === task.after)
+        if (parent && !FINISHED.has(parent.status)) continue
+        if (!parent?.commit || parent.status !== 'done') {
+          this.finish(task.id, { status: 'failed', error: 'Dependency did not produce a successful commit' })
+          continue
+        }
+        task.base = parent.commit
+      }
+      const blocked = this.blocked(task.repoRoot, task.target)
+      if (blocked) {
+        this.finish(task.id, { status: 'failed', error: blocked })
+        continue
+      }
       if (target.agent === 'opencode' && active.some((item) => this.targets.get(item.id)?.agent === 'opencode')) continue
       this.start(task, target)
     }
@@ -283,14 +411,15 @@ export class TaskManager {
       this.finish(task.id, { status: 'failed', error: 'error' in perm ? perm.error : 'Agent disabled while queued' })
       return
     }
+    task.mode = permissionMode
     task.status = 'running'
     task.startedAt = this.now()
     this.changed(true)
     let run: DelegatedTaskRun
     try {
       run = this.run({
-        id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: target.prompt,
-        checkCommand: target.checkCommand, timeoutMs: target.timeoutS * 1000, env: target.env,
+        baseRef: task.base, id: task.id, repoRoot: task.repoRoot, agent: target.agent, model: target.model, prompt: target.prompt,
+        checkCommand: target.checkCommand, timeoutMs: this.allowedMs(task.repoRoot, target.timeoutS * 1000), env: target.env,
         permissionMode,
         // Yol sonucu beklemeden yazilir: uygulama gorev sirasinda kapanirsa Discard yine de silebilsin.
         onWorktree: (worktreePath) => { task.worktreePath = worktreePath; this.changed() }
@@ -311,9 +440,23 @@ export class TaskManager {
 
   private finish(id: string, patch: Partial<DelegatedTask>): void {
     const task = this.tasks.find((item) => item.id === id)
+    const original = this.targets.get(id)
     this.runs.delete(id)
     this.targets.delete(id)
     if (task) Object.assign(task, masked({ ...task, ...patch, finishedAt: this.now() }))
+    if (task?.startedAt != null) {
+      this.ledger.record(task)
+      try { this.ledger.save() } catch (error) { console.warn('[limits]', error) }
+      const backup = this.ledger.account(task.repoRoot).plan.backup
+      if (backup && backup !== task.target && !task.from && original && !this.closing && isQuota(task) &&
+          this.deps.getSettings().orchestration.enabled) {
+        void this.submit({ cwd: task.repoRoot, target: backup, from: id, prompt: original.prompt, base: task.base,
+          checkCommand: original.checkCommand, ceiling: task.mode, requestedBy: 'Quota handoff' })
+          .then(result => {
+            if ('error' in result) { task.error += ' • Handoff blocked: ' + result.error; this.changed() }
+          }).catch(error => console.warn('[handoff]', error))
+      }
+    }
     this.changed()
     for (const done of this.waiters.get(id) ?? []) done()
     this.waiters.delete(id)

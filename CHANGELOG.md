@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.35.0 - 2026-12-12
+
+- Settings > Terminal > View previous session shows restored tabs, their last command exit codes, saved output when enabled, and an on-demand check for local Git changes.
+
 ## 1.34.0 - 2026-11-19
 
 - Phone: the Kairo tab works like Kairo on the PC. Chats are grouped by project and date, a running chat says Working and one waiting on an approval or question says Needs you, including chats started on the PC. Agent tasks show their steps and summary, and approvals and agent questions can be answered from the phone.

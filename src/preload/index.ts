@@ -265,6 +265,7 @@ const api = {
   },
   /** Orchestration (Agent IDE): ajanlarin baska ajanlara devrettigi gorevler ve termflow-agents MCP kaydi. */
   orchestration: {
+    desk: (action: import('../shared/desk').DeskAction): Promise<import('../shared/desk').DeskResult> => ipcRenderer.invoke(IPC.ORCH_DESK, action),
     status: (): Promise<OrchestrationStatus> => ipcRenderer.invoke(IPC.ORCH_STATUS),
     targets: (): Promise<OrchestrationTarget[]> => ipcRenderer.invoke(IPC.ORCH_TARGETS),
     tasks: (): Promise<DelegatedTask[]> => ipcRenderer.invoke(IPC.ORCH_TASKS),

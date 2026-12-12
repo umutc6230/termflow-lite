@@ -1,5 +1,13 @@
 # TermFlow Agent IDE - Changelog
 
+## 1.35.0 - 2026-12-12
+
+- Settings > Terminal > View previous session shows restored tabs, their last command exit codes, saved output when enabled, and an on-demand check for local Git changes.
+- Open Delegated > Task center to queue work, compare up to three agents from one commit, review checks and diffs, accept an option, or archive results. Copy apply prepares a Git command for manual review.
+- Inspect shared files and overlapping changes, follow commit history and measure worktrees before cleanup. Pending dependencies start from successful parent commits.
+- Save project defaults for agents, shells and layouts. Set reported spend and time limits. Opt into one retry with a backup agent on detected quota errors. Health checks and alerts flag failures, including a pause after three identical failures.
+- Preserved unclaimed worktrees beyond the history limit, enforced queued permission ceilings and fixed shutdown and cancellation handling.
+
 ## 1.34.0 - 2026-11-19
 
 - Chat view: Claude Code and Codex tabs can show the conversation like a desktop app (Settings > Agent View, on by default for new installs). Tool calls fold, each turn shows its time, the files it wrote and their +/- lines, select text to reply or start a side chat, dictate into the message box, and a strip of ticks on the left jumps to each of your messages.

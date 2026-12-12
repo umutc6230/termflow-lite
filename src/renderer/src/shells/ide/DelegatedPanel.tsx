@@ -1,3 +1,4 @@
+import { Desk } from './Desk'
 import { useEffect, useState } from 'react'
 import { CircleCheck, CircleX, Clock, Copy, FileDiff, FolderOpen, LoaderCircle, Settings, Square, Trash2 } from 'lucide-react'
 import type { DelegatedTask } from '../../../../shared/types'
@@ -27,6 +28,7 @@ export function DelegatedPanel(): React.JSX.Element {
   const enabled = useSettingsStore((s) => s.settings.orchestration.enabled)
   const toast = useToastStore((s) => s.show)
   const [tasks, setTasks] = useState<DelegatedTask[] | null>(null)
+  const [desk, setDesk] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
   const [, setNow] = useState(0)
@@ -72,6 +74,8 @@ export function DelegatedPanel(): React.JSX.Element {
         <div><strong>Delegated</strong><span>Work agents handed to other agents</span></div>
         <button className="ide-icon-btn" onClick={() => useSettingsStore.getState().openSettings('orchestration')} title="Orchestration settings" aria-label="Orchestration settings"><Settings size={12} /></button>
       </div>
+      <button className="settings-btn" onClick={() => setDesk(true)}>Task center</button>
+      {desk && <Desk tasks={tasks ?? []} close={() => setDesk(false)} />}
       {!enabled && (
         <div className="ide-scm-empty">
           <p>Orchestration is off.</p>

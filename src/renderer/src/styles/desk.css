@@ -1,0 +1,67 @@
+.desk-shade {
+  position: fixed; inset: 0; z-index: 2200; display: grid; place-items: center;
+  background: #0008; backdrop-filter: blur(4px); -webkit-app-region: no-drag;
+  --line: color-mix(in srgb, var(--app-foreground) 16%, transparent);
+  --fill: color-mix(in srgb, var(--app-foreground) 6%, var(--panel-background));
+  --soft: color-mix(in srgb, var(--app-foreground) 75%, var(--panel-background));
+}
+.desk-window {
+  width: min(1080px,94vw); height: min(750px,90vh); background: var(--panel-background);
+  color: var(--app-foreground); display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 18px 65px #0005; border-radius: 13px; border: 1px solid var(--line);
+  font-size: 14px; line-height: 1.5;
+}
+.desk-window * { box-sizing: border-box; min-width: 0; }
+.desk-window header,.desk-row,.desk-window button,.desk-window .desk-choice {
+  display: flex; align-items: center; gap: 9px;
+}
+.desk-window header { padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.desk-window header select { flex: 1; text-overflow: ellipsis; }
+.desk-window h2 { font-size: 18px; font-weight: 600; margin: 0 auto 0 0; flex-shrink: 0; }
+.desk-window h3 { font-size: 15px; margin: 15px 0 7px; font-weight: 600; }
+.desk-window p,.desk-window span,.desk-window small { color: var(--soft); font-size: 13px; }
+.desk-window p { margin: 7px 0 12px; }
+.desk-window button,.desk-window select,.desk-window input,.desk-window textarea {
+  border: 1px solid var(--line); background: var(--fill); color: inherit; font: inherit;
+  padding: 6px 11px; border-radius: 6px;
+}
+.desk-window button,.desk-window summary { cursor: pointer; }
+.desk-window button { font-size: 13px; justify-content: center; }
+.desk-window button:hover:not(:disabled),.desk-window nav button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--accent-color) 20%, var(--panel-background));
+}
+.desk-window button:disabled { opacity: .5; cursor: default; }
+.desk-window :focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.desk-window button.desk-primary { background: color-mix(in srgb,var(--accent-color) 32%,var(--panel-background)); border-color: var(--accent-color); }
+.desk-body { display: grid; grid-template-columns: 172px minmax(0,1fr); min-height: 0; flex: 1; }
+.desk-window nav { padding: 12px 9px; border-right: 1px solid var(--line); overflow: auto; }
+.desk-window nav button { justify-content: flex-start; background: transparent; border-color: transparent; width: 100%; margin-bottom: 3px; }
+.desk-window small { margin-left: auto; font-variant-numeric: tabular-nums; }
+.desk-window main { padding: 20px 24px; overflow: auto; overflow-wrap: anywhere; user-select: text; }
+.desk-window main > .desk-row:first-child { margin-bottom: 15px; }
+.desk-window article { border: 1px solid var(--line); border-radius: 9px; padding: 16px; margin: 12px 0; }
+.desk-window article h3 { margin-top: 9px; }
+.desk-row { flex-wrap: wrap; }
+.desk-window pre { max-height: 245px; overflow: auto; white-space: pre-wrap; font-size: 12px; padding: 10px; background: var(--fill); border-radius: 6px; }
+.desk-window label { display: grid; gap: 5px; font-size: 13px; margin: 10px 0; }
+.desk-window .desk-choice { margin: 1px 0; }
+.desk-window textarea { min-height: 110px; resize: vertical; }
+.desk-window details { margin-bottom: 12px; }
+.desk-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 10px; }
+.desk-window .desk-error { color: color-mix(in srgb, #f35442 68%,var(--app-foreground)); }
+.recovery-window { width: min(650px,94vw); height: auto; max-height: 85vh; }
+@media(max-width: 730px) {
+  .desk-body { display:flex; flex-direction:column; }
+  .desk-window nav { display:flex; flex-shrink:0; }
+  .desk-window nav button { flex-shrink:0; width:auto; }
+  .desk-window header { flex-wrap:wrap; }
+  .desk-window header select { min-width:100px; }
+  .desk-window main { padding:14px; }
+}
+
+.desk-window form { display: grid; gap: 4px; }
+.desk-window form label { margin: 4px 0; }
+.desk-window form h3 { margin: 4px 0; }
+.desk-window form textarea { min-height: 80px; }
+.desk-window pre { margin: 10px 0; }
+.desk-window .desk-grid article { margin-top: 4px; }

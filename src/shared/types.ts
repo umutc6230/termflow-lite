@@ -156,6 +156,7 @@ export interface TerminalTab {
   busySince?: number
   busyUntil?: number
   /** Shell integration'ın bildirdiği son biten komut (sekme parıltısı için). */
+  previousExit?: number
   lastCommand?: { exitCode: number; durationMs: number; finishedAt: number }
   /** Ajanin kendi bildirdigi durum (agent-hooks); varken cikti tahmini sekme durumunu degistirmez. */
   agentHook?: { state: AgentHookState; sessionId?: string; detail?: string; approval?: boolean; at: number }
@@ -668,6 +669,12 @@ export interface OrchestrationTarget {
 export type DelegatedTaskStatus = 'queued' | 'running' | 'done' | 'failed' | 'timeout' | 'cancelled'
 
 export interface DelegatedTask {
+  group?: string
+  base?: string
+  after?: string
+  from?: string
+  mark?: 'accepted' | 'archived' | 'open'
+  mode?: AgentPermissionMode
   id: string
   target: string
   label: string
@@ -815,7 +822,7 @@ export interface UpdateStatus {
  */
 export interface PersistedSession {
   version: 1
-  tabs: { id: string; title: string; profileId: string; cwd?: string; permissionMode?: AgentPermissionMode; model?: string; resumeSession?: AgentSessionRef; interrupted?: boolean; worktree?: TabWorktree; color?: string }[]
+  tabs: { id: string; title: string; profileId: string; previousExit?: number; cwd?: string; permissionMode?: AgentPermissionMode; model?: string; resumeSession?: AgentSessionRef; interrupted?: boolean; worktree?: TabWorktree; color?: string }[]
   activeTabId: string | null
   paneTree: unknown | null
   splitDirection: 'vertical' | 'horizontal' | null

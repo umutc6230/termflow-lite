@@ -93,6 +93,7 @@ export function sanitizeSession(value: unknown): PersistedSession | null {
         id: tab.id,
         title: typeof tab.title === 'string' ? tab.title : 'Terminal',
         profileId: tab.profileId,
+        ...(Number.isInteger(tab.previousExit) ? { previousExit: tab.previousExit } : {}),
         ...(isAgentPermissionMode(tab.permissionMode) ? { permissionMode: tab.permissionMode } : {}),
         ...(typeof tab.model === 'string' && tab.model.length <= 200 ? { model: tab.model } : {}),
         // fork survives a restart that comes before the side chat got its own session id; without it the

@@ -1,3 +1,4 @@
+import { Recovery, rememberSession } from './components/Recovery'
 import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_SETTINGS } from '../../shared/types'
 import { mergeProfiles } from '../../shared/profiles'
@@ -87,7 +88,10 @@ export default function App(): React.JSX.Element {
       let restored = false
       if (settings.restoreSession) {
         const session = await window.termflow.session.get()
-        if (session) restored = useTerminalStore.getState().hydrateSession(session)
+        if (session) {
+          restored = useTerminalStore.getState().hydrateSession(session)
+          if (restored) rememberSession(session)
+        }
       }
       if (!restored || request) {
         useTerminalStore.getState().addTab(resolveLaunchProfile(request, settings, shells), true, request?.cwd)
@@ -159,7 +163,7 @@ export default function App(): React.JSX.Element {
       version: 1,
       tabs: state.tabs.map((tab) => {
         const resumeSession = persistedResume(tab, useSettingsStore.getState().settings)
-        return { id: tab.id, title: tab.title, profileId: tab.profileId, cwd: tab.cwd || tab.launchCwd, model: tab.model, permissionMode: tab.permissionMode, resumeSession, interrupted: persistedInterrupted(tab, resumeSession), worktree: tab.worktree, color: tab.color }
+        return { id: tab.id, title: tab.title, previousExit: tab.lastCommand?.exitCode ?? tab.previousExit, profileId: tab.profileId, cwd: tab.cwd || tab.launchCwd, model: tab.model, permissionMode: tab.permissionMode, resumeSession, interrupted: persistedInterrupted(tab, resumeSession), worktree: tab.worktree, color: tab.color }
       }),
       activeTabId: state.activeTabId,
       paneTree: state.paneTree,
@@ -391,6 +395,7 @@ export default function App(): React.JSX.Element {
       style={widgetFrozen ? { position: 'fixed', left: -100000, top: 0, width: widgetFrozen.width, height: widgetFrozen.height, visibility: 'hidden' } : undefined}
     >
       <AppShell />
+      <Recovery />
       {historyOpen && <CommandHistory />}
       {savedCommandsOpen && <SavedCommands />}
       {agentSessionsOpen && <AgentSessions />}

@@ -121,6 +121,7 @@ export const IPC = {
   MEMORY_DISCONNECT: 'memory:disconnect', // (agent) -> MemoryConnection
   MEMORY_MODELS: 'memory:models', // (force?) -> OpenRouterModelList; 24 saat cache'li
   MEMORY_TEST_MODEL: 'memory:test-model', // (model) -> OpenRouterModelTest
+  ORCH_DESK: 'orchestration:desk',
   ORCH_STATUS: 'orchestration:status', // -> OrchestrationStatus
   ORCH_TARGETS: 'orchestration:targets', // -> OrchestrationTarget[]
   ORCH_TASKS: 'orchestration:tasks', // -> DelegatedTask[]
