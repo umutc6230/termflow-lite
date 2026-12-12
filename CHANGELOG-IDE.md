@@ -6,6 +6,7 @@
 - Open Delegated > Task center to queue work, compare up to three agents from one commit, review checks and diffs, accept an option, or archive results. Copy apply prepares a Git command for manual review.
 - Inspect shared files and overlapping changes, follow commit history and measure worktrees before cleanup. Pending dependencies start from successful parent commits.
 - Save project defaults for agents, shells and layouts. Set reported spend and time limits. Opt into one retry with a backup agent on detected quota errors. Health checks and alerts flag failures, including a pause after three identical failures.
+- Settings > Orchestration has a permission selector per agent (Safe, Edits, Full). Delegated tasks run with the selected mode, OpenCode defaults to Full access, and modes an agent cannot support are disabled.
 - Preserved unclaimed worktrees beyond the history limit, enforced queued permission ceilings and fixed shutdown and cancellation handling.
 
 ## 1.34.0 - 2026-11-19
