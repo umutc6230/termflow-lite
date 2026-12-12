@@ -21,15 +21,10 @@ a single build.
 
 ## Where releases go
 
-The source repo (`umutc6230/termflowlite`) is **private**. The Release
-workflow publishes every asset to the **public** `umutc6230/termflow-lite` repo,
-which holds only a README, the LICENSE and the releases. The auto-updater
-(`publish` in `electron-builder.cjs`) and the website read from that public repo.
-
-The workflow needs the `RELEASES_TOKEN` secret in the source repo: a
-fine-grained token scoped to `umutc6230/termflow-lite` only, with
-*Contents: Read and write*. When it expires, the upload steps fail with 403;
-create a new one and run `gh secret set RELEASES_TOKEN --repo umutc6230/termflowlite`.
+Source and Lite releases live in `umutc6230/termflow-lite`. The Agent IDE
+release repository is `umutc6230/termflow-agent-ide`. Both use the same
+workflow and read the same tag from the Lite repository. Each job uses its own
+repository token. No cross-repository write secret is required.
 
 ## How to cut a release
 
@@ -42,6 +37,10 @@ create a new one and run `gh secret set RELEASES_TOKEN --repo umutc6230/termflow
 ```bash
 npm run release:tag
 ```
+
+For Agent IDE, sync the same workflow and CHANGELOG-IDE.md to its release
+repository and push the matching version tag there after the source tag exists.
+Confirm both releases and their verification steps in Actions.
 
 The `Release` workflow then builds Windows and Linux artifacts, creates the
 release with notes from `CHANGELOG.md`, and runs `verify-release` — which

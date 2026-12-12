@@ -9,7 +9,7 @@
 import { createHash } from 'crypto'
 
 const tag = process.argv[2]
-// Releases live in the public repo; the source repo is private.
+// Each edition publishes to its own public repository.
 const repo = process.env.RELEASE_REPOSITORY ?? 'umutc6230/termflow-lite'
 if (!tag) {
   console.error('usage: node scripts/verify-release-assets.mjs <tag>')
@@ -50,11 +50,13 @@ for (const manifest of ['latest.yml', 'latest-linux.yml']) {
   try {
     text = (await download(manifest)).toString('utf8')
   } catch (error) {
-    console.log(`- ${manifest}: not published, skipping (${error.message})`)
+    failures.push(`${manifest}: ${error.message}`)
     continue
   }
 
-  for (const file of parseManifest(text)) {
+  const files = parseManifest(text)
+  if (!files.length) failures.push(manifest + ': no update files listed')
+  for (const file of files) {
     const asset = await download(file.url)
     const sha512 = createHash('sha512').update(asset).digest('base64')
     if (sha512 !== file.sha512) {
