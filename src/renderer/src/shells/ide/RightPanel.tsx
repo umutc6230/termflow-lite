@@ -20,6 +20,12 @@ const TABS: { id: IdeRightTab; name: string; label: string; icon: React.JSX.Elem
 /** Below this panel width the tabs show icons only; above it text only, like Conductor. */
 const LABEL_MIN_WIDTH = 300
 
+/** Compact tab badge text so large change counts never overflow narrow or wide tabs. */
+export function formatTabCount(count: number): string {
+  if (count <= 0) return ''
+  return count > 99 ? '99+' : String(count)
+}
+
 /**
  * Agent IDE sag paneli (PRD 4.3, F1.4). Conductor duzeni: ustte PR seridi (durum + Merge),
  * altinda yazili sekmeler ve Changes sayaci; dar panelde yalniz ikon.
@@ -51,20 +57,29 @@ export function RightPanel(): React.JSX.Element {
       </div>
       <PrBar />
       <div className={`ide-right-tabs${labels ? ' ide-right-tabs-labels' : ''}`} role="tablist" aria-label="Workspace panel">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            role="tab"
-            aria-selected={ide.rightTab === tab.id}
-            aria-label={tab.name}
-            title={tab.label}
-            className={ide.rightTab === tab.id ? 'ide-right-tab ide-right-tab-on' : 'ide-right-tab'}
-            onClick={() => save({ rightTab: tab.id })}
-          >
-            {labels ? <span>{tab.name}</span> : tab.icon}
-            {tab.id === 'scm' && changes ? <span className="ide-right-tab-count">{changes}</span> : null}
-          </button>
-        ))}
+        {TABS.map((tab) => {
+          const count = tab.id === 'scm' && changes && changes > 0 ? changes : 0
+          const tabClasses = [
+            'ide-right-tab',
+            ide.rightTab === tab.id ? 'ide-right-tab-on' : '',
+            count > 0 ? 'ide-right-tab-has-count' : ''
+          ].filter(Boolean).join(' ')
+          const tabTitle = count > 0 ? `${tab.label} - ${count} changes` : tab.label
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={ide.rightTab === tab.id}
+              aria-label={tab.name}
+              title={tabTitle}
+              className={tabClasses}
+              onClick={() => save({ rightTab: tab.id })}
+            >
+              {labels ? <span>{tab.name}</span> : tab.icon}
+              {count > 0 ? <span className="ide-right-tab-count">{formatTabCount(count)}</span> : null}
+            </button>
+          )
+        })}
       </div>
       <div className="ide-right-body" role="tabpanel">
         {ide.rightTab === 'explorer' ? <FilePanel embedded /> : ide.rightTab === 'agents' ? <AgentsPanel /> : ide.rightTab === 'delegated' ? <DelegatedPanel /> : ide.rightTab === 'scm' ? <SourceControlPanel /> : <ChecksPanel />}
