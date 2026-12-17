@@ -240,6 +240,18 @@
 .ide-session-meta { padding-left: 18px; font-size: 11px; color: var(--ide-muted); gap: 5px; }
 .ide-session-wt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ide-session-meta .ide-tree-age::before { content: '·'; margin-right: 5px; }
+/* Calisan ajanin CPU/RAM satiri: etiket + deger + yuke gore renklenen ince cubuk. */
+.ide-session-usage { display: flex; gap: 10px; padding-left: 18px; font-size: 10.5px; color: var(--ide-muted); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
+.ide-usage { --load: var(--term-green, #3fb950); display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
+.ide-usage-warn { --load: var(--term-yellow, #d29922); }
+.ide-usage-high { --load: var(--term-red, #f85149); }
+.ide-usage svg { color: var(--load); flex: none; }
+.ide-usage-label { opacity: .7; letter-spacing: .02em; }
+.ide-usage-value { color: var(--load); }
+.ide-usage-bar { width: 26px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--load) 18%, transparent); overflow: hidden; flex: none; }
+.ide-usage-bar > span { display: block; height: 100%; background: var(--load); border-radius: inherit; transition: width .6s ease, background-color .6s ease; }
+@media (prefers-reduced-motion: reduce) { .ide-usage-bar > span { transition: none; } }
+.ide-tree-compact .ide-session-usage { display: none; }
 .ide-tree-compact .ide-session-meta { display: none; }
 .ide-tree-search { width: calc(100% - 8px); margin: 2px 4px 6px; padding: 5px 8px; background: var(--ide-hover, transparent); border: 1px solid color-mix(in srgb, var(--app-foreground) 12%, transparent); border-radius: var(--ide-radius-sm); color: inherit; font: inherit; font-size: 12px; outline: none; }
 .ide-tree-search:focus { border-color: color-mix(in srgb, var(--accent-color) 70%, transparent); }

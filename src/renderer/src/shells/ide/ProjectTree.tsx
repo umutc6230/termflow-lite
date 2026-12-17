@@ -16,6 +16,53 @@ import { useIdePageStore } from './pages/idePageStore'
 import { lastUsedTab, scopeMapEquals, useWorkspaceScopeStore } from './workspaceScope'
 import { lastSeen } from '../../store/jumpPaletteStore'
 import { IdeMenu, MenuItem } from './IdeMenu'
+import { create } from 'zustand'
+import { Cpu, MemoryStick } from 'lucide-react'
+import { sessionState } from './ideTreeModel'
+import { formatBytes } from './IdeStatusExtras'
+
+/** Calisan ajan satirlari icin sekme basina CPU/RAM; tek tarama tum satirlara yeter. */
+export type LoadLevel = 'ok' | 'warn' | 'high'
+/** Satirdaki renk esikleri: CPU tum cekirdeklerin %'si, RAM bayt. Cubuk RAM'de 2 GB'yi dolu sayar. */
+export function loadLevel(kind: 'cpu' | 'mem', value: number): { level: LoadLevel; fill: number } {
+  const [warn, high, full] = kind === 'cpu' ? [30, 70, 100] : [600 * 1024 ** 2, 1.5 * 1024 ** 3, 2 * 1024 ** 3]
+  return { level: value >= high ? 'high' : value >= warn ? 'warn' : 'ok', fill: Math.min(1, Math.max(0.04, value / full)) }
+}
+
+function UsageMeter({ kind, value }: { kind: 'cpu' | 'mem'; value: number }): React.JSX.Element {
+  const { level, fill } = loadLevel(kind, value)
+  const Icon = kind === 'cpu' ? Cpu : MemoryStick
+  return (
+    <span className={`ide-usage ide-usage-${level}`}>
+      <Icon size={10} aria-hidden="true" />
+      <span className="ide-usage-label">{kind === 'cpu' ? 'CPU' : 'RAM'}</span>
+      <span className="ide-usage-value">{kind === 'cpu' ? `${value}%` : formatBytes(value)}</span>
+      <span className="ide-usage-bar" aria-hidden="true"><span style={{ width: `${fill * 100}%` }} /></span>
+    </span>
+  )
+}
+
+const useTabResources = create<Record<string, { cpu: number; memory: number }>>(() => ({}))
+
+/** Surec taramasi pahali: yalniz en az bir ajan calisirken 3 sn'de bir. */
+function useAgentResourcePoll(): void {
+  const working = useTerminalStore((s) => {
+    const settings = useSettingsStore.getState().settings
+    return s.tabs.some((tab) => sessionState(tab, agentCliForProfile(settings, tab.profileId), settings.agentHooks) === 'working')
+  })
+  useEffect(() => {
+    if (!working) return
+    let stale = false
+    const load = (): void => {
+      void window.termflow.system.resources().then((snap) => {
+        if (!stale) useTabResources.setState(Object.fromEntries(snap.terminals.map((t) => [t.id, { cpu: t.cpu, memory: t.memory }])), true)
+      }).catch(() => undefined)
+    }
+    load()
+    const timer = window.setInterval(load, 3000)
+    return () => { stale = true; window.clearInterval(timer) }
+  }, [working])
+}
 
 const AGENT_NAMES: Record<string, string> = Object.fromEntries(BUILTIN_PROFILES.map((p) => [p.id, p.name]))
 const GENERIC_TITLES = new Set([
@@ -94,6 +141,7 @@ type TreeMenu =
 
 /** Proje > worktree > oturum agaci (PRD F1.2, Orca 4.9). Durumlar store'dan canli turetilir. */
 export function ProjectTree({ onNewWorktree }: { onNewWorktree: (repoRoot: string) => void }): React.JSX.Element {
+  useAgentResourcePoll()
   const tabs = useTerminalStore((s) => s.tabs)
   const activeTabId = useTerminalStore((s) => s.activeTabId)
   const settings = useSettingsStore((s) => s.settings)
@@ -486,6 +534,7 @@ function SessionRow({ session, worktree, now, onMenu }: { session: IdeSession; w
   const unread = useTerminalStore((s) => Boolean(s.tabs.find((t) => t.id === session.tabId)?.attention)) && !session.active
   const estimated = useTerminalStore((s) => !!session.agent && session.state === 'working' &&
     !s.tabs.find((tab) => tab.id === session.tabId)?.agentHook)
+  const usage = useTabResources((s) => (session.agent && session.state === 'working' ? s[session.tabId] : undefined))
   const who = session.agent ? AGENT_NAMES[session.agent] ?? session.agent : session.title
   // Conductor: the row names the work (tab title); the state is the icon. Generic titles keep "State - Agent".
   const named = Boolean(session.title && !isGenericTitle(session.title))
@@ -513,6 +562,12 @@ function SessionRow({ session, worktree, now, onMenu }: { session: IdeSession; w
         {diff && <><span className="ide-review-add">+{diff.added}</span><span className="ide-review-del">-{diff.deleted}</span></>}
         <span className="ide-tree-age">{formatAge(session.since, now)}</span>
       </span>
+      {usage && (
+        <span className="ide-session-usage" title={`This agent and its child processes: CPU ${usage.cpu}% of all cores, RAM ${formatBytes(usage.memory)} working set. Updates every 3 s.`}>
+          <UsageMeter kind="cpu" value={usage.cpu} />
+          <UsageMeter kind="mem" value={usage.memory} />
+        </span>
+      )}
     </button>
   )
 }
