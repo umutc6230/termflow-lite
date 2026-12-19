@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { ROW_HEIGHT, scmRows, scmWindow } from './scmWindow'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleX, CloudUpload, FileDiff, GitMerge, GitPullRequest, LoaderCircle, Minus, MoreHorizontal, Plus, RefreshCw } from 'lucide-react'
 import { mergeReadiness, type ScmAction, type ScmCheck, type ScmChecks, type ScmFile, type ScmPr, type ScmState } from '../../../../shared/ipc'
@@ -37,7 +38,7 @@ function FileRow({ file, code, action, onAction, cwd }: { file: ScmFile; code: s
   const shown = file.path.replace(/\/$/, '') // takip edilmeyen klasor `dir/` gelir
   const slash = shown.lastIndexOf('/')
   return (
-    <li className="ide-scm-file">
+    <li className="ide-scm-file" style={{ height: ROW_HEIGHT }}>
       <button className="ide-scm-name" onClick={() => useIdePageStore.getState().open('review', { cwd, file: file.path })} title={`${file.path}\nShow changes`}>
         {slash > 0 && <small>{shown.slice(0, slash + 1)}</small>}
         <span>{shown.slice(slash + 1)}</span>
@@ -58,9 +59,32 @@ function FileRow({ file, code, action, onAction, cwd }: { file: ScmFile; code: s
 
 function FileGroup({ title, files, action, tree, onAction, cwd }: { title: string; files: ScmFile[]; action: 'stage' | 'unstage'; tree: boolean; onAction: (a: ScmAction) => void; cwd: string }): React.JSX.Element | null {
   const [open, setOpen] = useState(true)
-  if (files.length === 0) return null
-  const sorted = tree ? [...files].sort((a, b) => a.path.localeCompare(b.path)) : files
-  let lastDir = ''
+  const list = useRef<HTMLUListElement>(null)
+  const rows = useMemo(() => scmRows(files, tree), [files, tree])
+  const count = rows.length
+  const [[offset, height], setViewport] = useState([0, 720])
+  const [start, end] = scmWindow(count, offset, height)
+  useLayoutEffect(() => {
+    const ul = list.current
+    const viewport = ul?.closest<HTMLElement>('.ide-scm-lists')
+    if (!ul || !viewport || count <= 100) return
+    const measure = (): void => {
+      const top = viewport.getBoundingClientRect().top - ul.getBoundingClientRect().top
+      const size = viewport.clientHeight
+      setViewport((old) => old[0] === top && old[1] === size ? old : [top, size])
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(viewport)
+    // Expanding the staged group moves the second list without resizing its viewport.
+    for (const child of viewport.children) observer.observe(child)
+    viewport.addEventListener('scroll', measure, { passive: true })
+    return () => {
+      observer.disconnect()
+      viewport.removeEventListener('scroll', measure)
+    }
+  }, [open, count, action])
+  if (!files.length) return null
   return (
     <section className="ide-scm-group">
       <div className="ide-scm-group-head">
@@ -71,13 +95,11 @@ function FileGroup({ title, files, action, tree, onAction, cwd }: { title: strin
         <span className="ide-count">{files.length}</span>
       </div>
       {open && (
-        <ul>
-          {sorted.map((file) => {
-            const dir = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : ''
-            const header = tree && dir !== lastDir ? <li key={`dir:${dir}`} className="ide-scm-dir">{dir || '.'}</li> : null
-            lastDir = dir
-            return [header, <FileRow key={file.path} file={file} code={action === 'stage' ? file.work : file.index} action={action} onAction={onAction} cwd={cwd} />]
-          })}
+        <ul ref={list} style={{ paddingTop: start * ROW_HEIGHT, paddingBottom: (count - end) * ROW_HEIGHT }}>
+          {rows.slice(start, end).map((file, i) => typeof file === 'string'
+            ? <li key={`dir:${start + i}`} className="ide-scm-dir" title={file} style={{ height: ROW_HEIGHT, boxSizing: 'border-box', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{file}</li>
+            : <FileRow key={file.path} file={file} code={action === 'stage' ? file.work : file.index} action={action} onAction={onAction} cwd={cwd} />
+          )}
         </ul>
       )}
     </section>
