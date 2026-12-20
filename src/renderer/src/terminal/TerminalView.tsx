@@ -5,6 +5,8 @@ import { FitAddon } from '@xterm/addon-fit'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
+import { EDITION } from '../../../shared/edition'
+import { highlightAgent } from './agentHighlights'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { ImageAddon } from '@xterm/addon-image'
 import { ligatureJoiner } from './ligatures'
@@ -331,6 +333,9 @@ export function TerminalView({ tabId, active, visible = active, splitPane, split
     const tabCommand = tabProfile?.startupCommand || tabProfile?.command || providerFromProfileId(settings, profileId)?.command
     const tabAgent = agentKindForCommand(tabCommand)
     // Shift+Enter her ajan CLI'inda calisir; hook/izin kipi yalniz tabAgent'ta.
+    const stopHighlights = EDITION === 'ide' && (tabAgent || resumeSession || agentKindForCommand(launchCommand))
+      ? highlightAgent(term, () => !isLightColor(resolveTheme(useSettingsStore.getState().settings).colors.background))
+      : undefined
     const tabAgentCli = agentCliForCommand(tabCommand)
     // Codex durumunu kendisi bildirir: OSC 9 (tur sonu / onay) ve baslikta spinner (calisiyor).
     let codexDoneAt = 0
@@ -736,6 +741,7 @@ export function TerminalView({ tabId, active, visible = active, splitPane, split
       imageRef.current?.dispose()
       imageRef.current = null
       joinerRef.current = null
+      stopHighlights?.()
       term.dispose()
       termRef.current = null
       fitRef.current = null
